@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Campus CCTP and H3C portal URLs are dynamically issued over plaintext HTTP. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
