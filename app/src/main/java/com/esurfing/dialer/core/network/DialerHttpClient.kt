@@ -229,8 +229,9 @@ class DialerHttpClient(
     }
 
     fun close() {
-        okHttp.dispatcher.cancelAll()
-        okHttp.connectionPool.evictAll()
+        runCatching { okHttp.dispatcher.cancelAll() }
+        runCatching { okHttp.connectionPool.evictAll() }
+        runCatching { okHttp.dispatcher.executorService.shutdown() }
     }
 
     private fun addCommonCctpHeaders(builder: Request.Builder, payload: String) {

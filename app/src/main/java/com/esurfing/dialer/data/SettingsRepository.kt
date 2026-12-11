@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -18,6 +20,7 @@ import kotlinx.serialization.json.Json
 private val Context.dataStore by preferencesDataStore(name = "esurfing_settings")
 
 class SettingsRepository(private val context: Context) {
+    private val writeMutex = Mutex()
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -49,8 +52,10 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun update(transform: (AppSettings) -> AppSettings) = withContext(Dispatchers.IO) {
-        val updated = transform(getCurrent())
-        save(updated)
+        writeMutex.withLock {
+            val updated = transform(getCurrent())
+            save(updated)
+        }
     }
 
     suspend fun save(settings: AppSettings) = withContext(Dispatchers.IO) {
