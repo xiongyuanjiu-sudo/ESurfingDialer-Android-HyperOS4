@@ -85,7 +85,24 @@ fun AccountEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TextButton(
-                    text = "五邑大学（含网页认证）",
+                    text = "纯天翼（无网页）",
+                    onClick = {
+                        portalAutoLogin = false
+                        portalUrl = ""
+                        showAdvancedPortal = false
+                        if (label.isBlank() || label == "五邑大学校园网") {
+                            label = "天翼校园网"
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = if (!portalAutoLogin) {
+                        ButtonDefaults.textButtonColorsPrimary()
+                    } else {
+                        ButtonDefaults.textButtonColors()
+                    },
+                )
+                TextButton(
+                    text = "五邑大学（含网页）",
                     onClick = {
                         portalAutoLogin = true
                         portalUrl = AccountProfile.WUYI_PORTAL_URL
@@ -99,23 +116,6 @@ fun AccountEditorSheet(
                     },
                     modifier = Modifier.weight(1f),
                     colors = if (isWuyiPreset) {
-                        ButtonDefaults.textButtonColorsPrimary()
-                    } else {
-                        ButtonDefaults.textButtonColors()
-                    },
-                )
-                TextButton(
-                    text = "通用天翼",
-                    onClick = {
-                        portalAutoLogin = false
-                        portalUrl = ""
-                        showAdvancedPortal = false
-                        if (label.isBlank() || label == "五邑大学校园网") {
-                            label = "天翼校园网"
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = if (!portalAutoLogin) {
                         ButtonDefaults.textButtonColorsPrimary()
                     } else {
                         ButtonDefaults.textButtonColors()
@@ -162,9 +162,9 @@ fun AccountEditorSheet(
             SwitchPreference(
                 title = "启用网页 Portal 认证（H3C）",
                 summary = if (portalAutoLogin) {
-                    "已开启 · 先自动通过网页 Portal 登录，再自动完成天翼客户端认证"
+                    "已开启 · 先自动通过网页 Portal 登录，再自动完成天翼客户端认证（仅五邑大学已完整适配）"
                 } else {
-                    "适用于五邑大学等需先过网页认证再走天翼客户端的校园网"
+                    "默认关闭（仅进行天翼客户端认证）。网页自动登录目前仅针对五邑大学适配，其他高校请按需填写本校 Portal 地址测试"
                 },
                 checked = portalAutoLogin,
                 onCheckedChange = { enabled ->

@@ -53,7 +53,7 @@ fun ESurfingRootScreen(
     }.collectAsState(initial = null)
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var editingAccount by remember { mutableStateOf(AccountProfile.wuyiUniversityPreset()) }
+    var editingAccount by remember { mutableStateOf(AccountProfile.genericPreset()) }
     var showAccountSheet by remember { mutableStateOf(false) }
     var showHeartbeatSheet by remember { mutableStateOf(false) }
 
@@ -171,7 +171,7 @@ fun ESurfingRootScreen(
                         onOpenDiagnostics = { selectedTab = 2 },
                         onOpenHeartbeatHistory = { showHeartbeatSheet = true },
                         onAddAccount = {
-                            editingAccount = AccountProfile.wuyiUniversityPreset()
+                            editingAccount = AccountProfile.genericPreset()
                             showAccountSheet = true
                         },
                         onOpenBatteryOpt = openBatteryOpt,
@@ -208,7 +208,7 @@ fun ESurfingRootScreen(
                             showAccountSheet = true
                         },
                         onAddAccount = {
-                            editingAccount = AccountProfile()
+                            editingAccount = AccountProfile.genericPreset()
                             showAccountSheet = true
                         },
                         onEditAccount = { acc ->

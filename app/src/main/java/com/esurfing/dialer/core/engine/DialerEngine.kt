@@ -900,7 +900,7 @@ class DialerEngine(
                         portalLogged = false
                         handleStandalonePortal(wifiNet, wifi.ipv4Address, cfg)
                     }
-                    awaitWakeOrTimeout(2_000L)
+                    awaitWakeOrTimeout(if (cfg.portalAutoLogin) 2_000L else 10_000L)
                 }
 
                 ConnectivityStatus.REQUEST_ERROR -> {
@@ -1273,7 +1273,13 @@ class DialerEngine(
 
     private fun handleStandalonePortal(wifiNet: Network, wifiIpv4: String?, cfg: DialerConfig) {
         if (!cfg.portalAutoLogin) {
-            logStore.warn("检测到独立 H3C Portal，但未开启自动登录开关")
+            logStore.warn("检测到独立 H3C Portal，当前账号为纯天翼模式（未开启网页自动登录）")
+            updateSnapshot {
+                it.copy(
+                    phase = DialerPhase.ERROR_BACKOFF,
+                    detailMessage = "检测到网页 Portal 认证页，当前未开启网页自动登录",
+                )
+            }
             return
         }
         if (portalLogged) return

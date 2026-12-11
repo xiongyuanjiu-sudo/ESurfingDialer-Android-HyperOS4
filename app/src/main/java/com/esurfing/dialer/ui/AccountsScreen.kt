@@ -79,7 +79,7 @@ fun AccountsScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (settings.accounts.isEmpty()) {
                         Text(
-                            text = "尚未添加校园网账号，可直接选择五邑大学一键预设或通用天翼账号。",
+                            text = "尚未添加校园网账号。默认支持纯天翼客户端自动认证；五邑大学用户可选带网页认证的一键预设。",
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             fontSize = 13.sp,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp),
@@ -142,14 +142,14 @@ fun AccountsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         TextButton(
-                            text = "+ 五邑大学账号",
-                            onClick = onAddWuyiAccount,
+                            text = "+ 纯天翼账号",
+                            onClick = onAddAccount,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
                         TextButton(
-                            text = "+ 通用天翼账号",
-                            onClick = onAddAccount,
+                            text = "+ 五邑大学预设",
+                            onClick = onAddWuyiAccount,
                             modifier = Modifier.weight(1f),
                         )
                     }

@@ -21,6 +21,12 @@ data class AccountProfile(
     companion object {
         const val WUYI_PORTAL_URL = "http://172.17.18.2:9092/portal/"
 
+        fun genericPreset(): AccountProfile = AccountProfile(
+            label = "天翼校园网",
+            portalAutoLogin = false,
+            portalUrl = "",
+        )
+
         fun wuyiUniversityPreset(): AccountProfile = AccountProfile(
             label = "五邑大学校园网",
             portalAutoLogin = true,
