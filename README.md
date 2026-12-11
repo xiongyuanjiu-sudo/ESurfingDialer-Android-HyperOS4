@@ -17,6 +17,16 @@
 - **HyperOS 4 风格 UI**：使用 `MiuixTheme` + `GlassTopAppBar` + `GlassNavigationBar` + `GlassBottomSheet` + `Card` / `SwitchPreference` / `ArrowPreference`。
 - **完整系统集成**：Android 14+ `specialUse` 前台保活服务、通知栏快捷开关磁贴（Quick Settings Tile）、多账号 Android Keystore AES-GCM 加密存储、Wi-Fi SSID 白名单与 IP 变更自动重认证、异步短信验证码弹窗、脱敏日志查看与导出。
 
+## 相较官方客户端的保活优势
+
+- **双网并存稳定不掉线**：官方客户端在 Wi-Fi 与移动数据同时开启时，容易因系统默认路由切换导致心跳误走流量或会话失效。本应用通过进程绑定、Socket 绑定与 Wi-Fi IPv4 源地址锁定，使认证与 `KEEP` 心跳始终固定在校园网 Wi-Fi 网卡上。
+- **HyperOS 4 / Android 14+ 多维防冻结保活矩阵**：
+  - **前台服务 + 划卡自愈**：基于 `specialUse` 前台服务常驻，并在最近任务卡片被移除后自动预约 2 秒自愈拉起，减少误杀断网；
+  - **零流量本地 VPN 占位通道**：建立 `10.255.254.0/30` 本地 TUN（不劫持 `0.0.0.0/0` 默认路由并排除自身流量），在不影响网速的前提下提升澎湃 OS 后台进程存活权重，显著降低息屏被冻结概率；
+  - **多级唤醒与锁机制**：支持 `WifiLock`、可选息屏 `WakeLock`、`AlarmManager` 精准心跳唤醒、15 分钟定时看门狗及 `JobScheduler` 兜底，并支持开机自启。
+- **会话持久化与状态自愈**：活跃会话经 Keystore 加密持久化，应用被系统回收或重启后可直接恢复 `KEEP` 心跳，减少重复踢下线或“已在线”冲突；Wi-Fi IP 变化时自动触发重认证，无 Wi-Fi 时自动进入深度待机、连网即唤醒。
+- **轻量纯净与 ROM 一键配置**：纯原生 Kotlin 实现，无臃肿常驻模块与多余后台开销；内置主流国产 ROM（澎湃 OS / MIUI / ColorOS / OriginOS / 鸿蒙等）自启动与省电策略直达入口，无需 Root 即可完成长期稳定保活。
+
 ## 使用说明
 
 1. **账号配置**：
