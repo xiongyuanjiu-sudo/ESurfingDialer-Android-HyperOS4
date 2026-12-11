@@ -1,31 +1,32 @@
 # ESurfingDialer Android (HyperOS 4 / Android 14+)
 
-纯原生 Kotlin + Jetpack Compose 实现的天翼校园网（CCTP + 可选 H3C 网页 Portal）开源客户端，采用 **Miuix (`0.9.5-rc05`)** 适配 HyperOS 4 视觉规范。
+基于纯原生 Kotlin 与 Jetpack Compose 编写的天翼校园网（CCTP + 可选 H3C 网页 Portal）开源客户端，界面采用 **Miuix (`0.9.5-rc05`)** 打造，贴合小米澎湃 OS 4 的视觉体验。
 
 > **适配说明**：
-> - **纯 App 客户端认证（默认模式）**：支持标准天翼校园网（CCTP）自动认证与心跳保活，**不触发网页 Portal 登录**，适用于仅需天翼客户端认证的高校。
-> - **网页 Portal 自动登录（可选）**：目前**仅针对五邑大学的 H3C 网页 Portal 完成了适配与测试**；其他高校如需先完成网页认证再走天翼客户端，可在账号编辑页手动开启并填写本校 Portal 地址自行测试（暂不保证兼容其他形态的网页 Portal）。
+> - **纯 App 客户端认证（默认）**：开箱即用，支持标准天翼校园网（CCTP）自动认证与后台心跳保活，**不会触发网页 Portal 登录**，适合只需要天翼客户端认证的高校。
+> - **网页 Portal 自动登录（可选）**：目前**仅针对五邑大学的 H3C 网页 Portal 完成适配与测试**；如果所在高校同样需要先过网页认证再走天翼客户端，可在账号编辑页手动开启并填写本校 Portal 地址尝试（不保证兼容其他学校的网页 Portal 形态）。
 
 ## 核心特性
 
 - **纯原生零 `.so` 依赖**：完整实现 9 种 CCTP 加密算法（AES-CBC/ECB、3DES-CBC/ECB、SM4-CBC/ECB、ZUC、ModXTEA、ModXTEA-IV）、固定 ZSM 与动态 ZSM v2 头部解析。
-- **Wi-Fi 独占强制路由**：基于 Android 14+ `ConnectivityManager` 监听 Wi-Fi 状态，仅在连接 Wi-Fi 时自动触发认证；移动网络与 Wi-Fi 同时在线时，TCP Socket 与 DNS 解析均通过 `Network.socketFactory` 与 `Network.getAllByName` 绑定到 Wi-Fi 网卡，避免认证流量误走移动网络。
-- **稳定的会话与重连机制**：
-  1. 重认证前先尽力发送 `TERM` 清理旧会话，随后轮换 UUIDv4 `Client-ID` 并重置会话状态；
-  2. 登录响应缺少 `<keep-url>` 时立即判为失败，输出脱敏诊断摘要并执行 1s→30s 指数退避；
-  3. 会话建立后以 `KEEP` 心跳作为在线状态依据，减少冗余 204 探测。
-- **HyperOS 4 风格 UI**：使用 `MiuixTheme` + `GlassTopAppBar` + `GlassNavigationBar` + `GlassBottomSheet` + `Card` / `SwitchPreference` / `ArrowPreference`。
-- **完整系统集成**：Android 14+ `specialUse` 前台保活服务、通知栏快捷开关磁贴（Quick Settings Tile）、多账号 Android Keystore AES-GCM 加密存储、Wi-Fi SSID 白名单与 IP 变更自动重认证、异步短信验证码弹窗、脱敏日志查看与导出。
+- **Wi-Fi 独占路由**：通过 Android 14+ `ConnectivityManager` 监听 Wi-Fi 状态，仅在连上 Wi-Fi 时自动认证；移动网络与 Wi-Fi 并存时，所有 Socket 与 DNS 解析均绑定到 Wi-Fi 网卡，避免认证和心跳流量误走移动数据。
+- **可靠的会话与重连机制**：重连前先尝试发送 `TERM` 清理旧会话并轮换 `Client-ID`；登录响应异常时输出脱敏诊断摘要并按 1s→30s 指数退避重试；在线期间直接以 `KEEP` 心跳检测连接状态，减少无效探测。
+- **澎湃 OS 4 风格界面**：使用 `MiuixTheme` + `GlassTopAppBar` + `GlassNavigationBar` + `GlassBottomSheet` + `Card` / `SwitchPreference` / `ArrowPreference`。
+- **完整系统集成**：支持 Android 14+ `specialUse` 前台保活服务、通知栏快捷磁贴、Android Keystore AES-GCM 账号加密存储、Wi-Fi SSID 白名单、IP 变更自动重连、短信验证码异步弹窗与脱敏日志导出。
 
-## 相较官方客户端的保活优势
+## 为什么比官方客户端更稳、更耐活
 
-- **双网并存稳定不掉线**：官方客户端在 Wi-Fi 与移动数据同时开启时，容易因系统默认路由切换导致心跳误走流量或会话失效。本应用通过进程绑定、Socket 绑定与 Wi-Fi IPv4 源地址锁定，使认证与 `KEEP` 心跳始终固定在校园网 Wi-Fi 网卡上。
-- **HyperOS 4 / Android 14+ 多维防冻结保活矩阵**：
-  - **前台服务 + 划卡自愈**：基于 `specialUse` 前台服务常驻，并在最近任务卡片被移除后自动预约 2 秒自愈拉起，减少误杀断网；
-  - **零流量本地 VPN 占位通道**：建立 `10.255.254.0/30` 本地 TUN（不劫持 `0.0.0.0/0` 默认路由并排除自身流量），在不影响网速的前提下提升澎湃 OS 后台进程存活权重，显著降低息屏被冻结概率；
-  - **多级唤醒与锁机制**：支持 `WifiLock`、可选息屏 `WakeLock`、`AlarmManager` 精准心跳唤醒、15 分钟定时看门狗及 `JobScheduler` 兜底，并支持开机自启。
-- **会话持久化与状态自愈**：活跃会话经 Keystore 加密持久化，应用被系统回收或重启后可直接恢复 `KEEP` 心跳，减少重复踢下线或“已在线”冲突；Wi-Fi IP 变化时自动触发重认证，无 Wi-Fi 时自动进入深度待机、连网即唤醒。
-- **轻量纯净与 ROM 一键配置**：纯原生 Kotlin 实现，无臃肿常驻模块与多余后台开销；内置主流国产 ROM（澎湃 OS / MIUI / ColorOS / OriginOS / 鸿蒙等）自启动与省电策略直达入口，无需 Root 即可完成长期稳定保活。
+- **双网并行不抢流量、不假在线**：很多人习惯同时开着 Wi-Fi 和 5G/4G，官方客户端在这种情况下经常因为路由切换而掉线或偷跑流量。本应用把进程、Socket 和本地 Wi-Fi IPv4 源地址全部锁死在 Wi-Fi 网卡上，认证和心跳只走校园网。
+- **专为国产 ROM 准备的多层防杀手段**：
+  - **前台常驻 + 划卡自愈**：通过 `specialUse` 前台服务常驻后台，就算在最近任务里不小心划掉了卡片，也会自动预约 2 秒后重新拉起；
+  - **零流量本地 VPN 占位**：可开启一个仅路由 `10.255.254.0/30` 的本地虚拟通道（不接管 `0.0.0.0/0` 默认路由，也排除了自身流量），完全不影响正常上网速度，却能大幅提高后台存活优先级，防止息屏后被系统冻结；
+  - **多重唤醒兜底**：支持 `WifiLock`、可选息屏 `WakeLock`、`AlarmManager` 精准心跳唤醒、15 分钟定时看门狗以及 `JobScheduler` 补位，还支持开机自启。
+- **被杀重启也能无缝续上**：活跃会话会加密缓存在本地，万一进程被系统清理后重新拉起，可以直接恢复 `KEEP` 心跳，不会反复顶号或误报“已在线”；IP 变动时会自动重连，断开 Wi-Fi 时则进入深度待机，不白耗电。
+- **轻量无广告、设置一步到位**：纯原生实现，没有多余的后台组件和广告开销；内置澎湃 OS / MIUI / OriginOS / 鸿蒙等系统的自启动和省电策略快捷跳转，免 Root 也能长期稳定挂后台。
+
+> **关于系统保活反馈的说明**：
+> - **ColorOS 系统的保活问题请勿反馈**：由于 OPPO 为换取系统流畅的假象强杀后台，本应用无法绕过此类系统级强杀策略，因此暂不受理 ColorOS 相关的保活问题反馈。
+> - 除 ColorOS 外，**其他任何定制 ROM 的适配或保活问题均欢迎提交 Issue 反馈**。
 
 ## 使用说明
 
