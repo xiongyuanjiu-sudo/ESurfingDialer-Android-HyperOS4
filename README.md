@@ -13,6 +13,33 @@
 - **HyperOS 4 风格 UI**：使用 `MiuixTheme` + `GlassTopAppBar` + `GlassNavigationBar` + `GlassBottomSheet` + `Card` / `SwitchPreference` / `ArrowPreference`。
 - **完整系统集成**：Android 14+ `specialUse` 前台保活服务、通知栏快捷开关磁贴（Quick Settings Tile）、多账号 Android Keystore AES-GCM 加密存储、Wi-Fi SSID 白名单与 IP 变更自动重认证、异步短信验证码弹窗、脱敏日志查看与导出。
 
+## 使用说明
+
+1. **账号配置**：进入「账号」页添加校园网账号；若所在高校同时需要天翼 CCTP 与 H3C 网页 Portal 双重认证，可使用内置「五邑大学校园网」预设或手动开启网页 Portal 自动登录并填写对应地址。
+2. **保活策略**：可在首页/设置中按需组合开启：
+   - **本地零流量 VPN 占位通道**（`10.255.254.0/30` TUN，提升系统后台存活权重，不转发实际流量）；
+   - **WifiLock** 与 **息屏 WakeLock**；
+   - **15 分钟定时看门狗**与 **开机自启**；
+   - **通知栏快捷磁贴**：可在系统控制中心直接触发连接/断开。
+3. **HyperOS 4 后台保活建议**：
+   - 首次启动授予通知权限（用于前台保活状态栏常驻通知）；如需读取当前 Wi-Fi SSID 用于白名单匹配，请授予精确定位权限。
+   - 在系统「应用设置 → 省电策略」中将该应用设为 **无限制**，并在最近任务界面下拉锁定，以获得最稳定的长期保活体验。
+
+## 项目结构
+
+```text
+app/src/main/java/com/esurfing/dialer/
+├── core/
+│   ├── crypto/      # 9 种 CCTP 加密算法与密钥派生实现
+│   ├── engine/      # 认证状态机、心跳调度与脱敏日志存储
+│   ├── network/     # Wi-Fi 网卡绑定 HTTP 客户端、Portal/SMS/MAC 解析
+│   ├── protocol/    # ZSM/ZSM v2 报文、XML 载荷与会话管理
+│   └── rom/         # ROM 后台保活辅助
+├── data/            # DataStore 配置与 Android Keystore AES-GCM 凭据加密
+├── service/         # 前台保活服务、本地占位 VPN、Tile 磁贴、看门狗与开机自启
+└── ui/              # 基于 Miuix 的 Compose 界面与 ViewModel
+```
+
 ## 构建环境要求
 
 - **Android 系统要求**：Android 14+（`minSdk = 34`, `targetSdk = 35`, `compileSdk = 37`）
@@ -31,7 +58,21 @@
 
 编译产物位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
-## HyperOS 4 后台保活建议
+### Release 签名配置（可选）
 
-1. 首次启动授予通知权限（用于前台保活状态栏常驻通知）；如需读取当前 Wi-Fi SSID 用于白名单匹配，请授予精确定位权限。
-2. 在系统「应用设置 → 省电策略」中将该应用设为 **无限制**，并在最近任务界面下拉锁定，以获得最稳定的长期保活体验。
+项目默认在未配置正式签名时自动回退到 `debug` 签名，便于直接克隆编译。若需打正式签名包，可在项目根目录创建 `keystore.properties`（已被 `.gitignore` 忽略）或设置同名环境变量：
+
+```properties
+storeFile=release.jks
+storePassword=your_store_password
+keyAlias=your_key_alias
+keyPassword=your_key_password
+```
+
+对应环境变量为 `RELEASE_STORE_FILE`、`RELEASE_STORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`。
+
+## 开源协议与免责声明
+
+- 本项目基于 [MIT License](LICENSE) 开源。
+- 本项目仅用于技术学习、协议研究与个人合法校园网接入辅助，请勿用于任何违反所在学校网络管理规定或相关法律法规的用途。
+
