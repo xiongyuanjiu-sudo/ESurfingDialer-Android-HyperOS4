@@ -1,31 +1,45 @@
 package com.esurfing.dialer.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.esurfing.dialer.R
 import com.esurfing.dialer.core.protocol.ProtocolConstants
 import com.esurfing.dialer.core.rom.RomProfile
 import com.esurfing.dialer.data.AccountProfile
 import com.esurfing.dialer.data.AppSettings
 import com.esurfing.dialer.data.NavBarStyle
 import com.esurfing.dialer.data.ThemeModeOption
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -59,76 +73,131 @@ fun AccountsScreen(
     onOpenRomBatterySaver: () -> Unit,
     onOpenAppDetails: () -> Unit,
 ) {
-    var ssidText by remember(settings.allowedSsidsCsv) { mutableStateOf(settings.allowedSsidsCsv) }
-    var captiveUrlText by remember(settings.captiveUrl) { mutableStateOf(settings.captiveUrl) }
+    val appColors = LocalAppColors.current
+    val layoutDirection = LocalLayoutDirection.current
+
+    var ssidText by rememberSaveable(settings.allowedSsidsCsv) { mutableStateOf(settings.allowedSsidsCsv) }
+    var captiveUrlText by rememberSaveable(settings.captiveUrl) { mutableStateOf(settings.captiveUrl) }
+    var ssidSaved by rememberSaveable { mutableStateOf(false) }
+    var captiveSaved by rememberSaveable { mutableStateOf(false) }
+    var showAdvancedProtocol by rememberSaveable { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<AccountProfile?>(null) }
+
+    LaunchedEffect(ssidSaved) {
+        if (ssidSaved) {
+            delay(1800)
+            ssidSaved = false
+        }
+    }
+    LaunchedEffect(captiveSaved) {
+        if (captiveSaved) {
+            delay(1800)
+            captiveSaved = false
+        }
+    }
+
+    val ssidDirty = ssidText.trim() != settings.allowedSsidsCsv
+    val captiveNormalized = captiveUrlText.trim().ifEmpty { ProtocolConstants.DEFAULT_CAPTIVE_URL }
+    val captiveDirty = captiveNormalized != settings.captiveUrl
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             top = contentPadding.calculateTopPadding() + 8.dp,
             bottom = contentPadding.calculateBottomPadding() + 28.dp,
-            start = 16.dp,
-            end = 16.dp,
+            start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
+            end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // 1. Multi-Account Management with Wuyi University Quick-Add
         item(key = "accounts_card") {
-            SmallTitle(text = "校园网账号（硬件级加密存储）")
+            SmallTitle(text = stringResource(R.string.accounts_section_title))
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (settings.accounts.isEmpty()) {
                         Text(
-                            text = "尚未添加校园网账号。默认支持纯天翼客户端自动认证；五邑大学用户可选带网页认证的一键预设。",
+                            text = stringResource(R.string.accounts_empty_hint),
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            fontSize = 13.sp,
+                            fontSize = AppType.Footnote,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp),
                         )
                     } else {
-                        settings.accounts.forEach { acc ->
+                        settings.accounts.forEachIndexed { index, acc ->
                             val isActive = acc.id == settings.activeAccount?.id
-                            Row(
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    thickness = 0.5.dp,
+                                )
+                            }
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
-                                        text = (acc.label.ifBlank { acc.user }) + if (isActive) " · 当前" else "",
+                                        text = acc.label.ifBlank { maskAccountId(acc.user) },
                                         fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                                         color = if (isActive) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                                        fontSize = 15.sp,
+                                        fontSize = AppType.BodyStrong,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
                                     )
-                                    val tag = when {
-                                        acc.portalAutoLogin && acc.portalUrl.contains("172.17.18.2") -> " · 五邑网页认证"
-                                        acc.portalAutoLogin -> " · 含网页 Portal"
-                                        else -> " · 纯天翼认证"
+                                    if (isActive) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(AppShapes.pill)
+                                                .background(MiuixTheme.colorScheme.primaryContainer)
+                                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.accounts_badge_current),
+                                                fontSize = AppType.Micro,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MiuixTheme.colorScheme.onPrimaryContainer,
+                                            )
+                                        }
                                     }
-                                    Text(
-                                        text = maskUser(acc.user) + tag,
-                                        fontSize = 12.sp,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val tag = when {
+                                    acc.portalAutoLogin && acc.portalUrl.contains("172.17.18.2") ->
+                                        stringResource(R.string.accounts_tag_wuyi_portal)
+                                    acc.portalAutoLogin -> stringResource(R.string.accounts_tag_portal)
+                                    else -> stringResource(R.string.accounts_tag_cctp_only)
+                                }
+                                Text(
+                                    text = "${maskAccountId(acc.user)} $tag",
+                                    fontSize = AppType.Caption,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Row(
+                                    modifier = Modifier.padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
                                     if (!isActive) {
                                         TextButton(
-                                            text = "切换",
+                                            text = stringResource(R.string.action_switch),
                                             onClick = { onSelectAccount(acc.id) },
                                         )
                                     }
                                     TextButton(
-                                        text = "编辑",
+                                        text = stringResource(R.string.action_edit),
                                         onClick = { onEditAccount(acc) },
                                     )
                                     TextButton(
-                                        text = "删除",
-                                        onClick = { onDeleteAccount(acc.id) },
+                                        text = stringResource(R.string.action_delete),
+                                        onClick = { pendingDelete = acc },
+                                        colors = ButtonDefaults.textButtonColors(textColor = appColors.danger),
                                     )
                                 }
                             }
@@ -142,13 +211,13 @@ fun AccountsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         TextButton(
-                            text = "+ 纯天翼账号",
+                            text = stringResource(R.string.accounts_add_cctp),
                             onClick = onAddAccount,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
                         TextButton(
-                            text = "+ 五邑大学预设",
+                            text = stringResource(R.string.accounts_add_wuyi),
                             onClick = onAddWuyiAccount,
                             modifier = Modifier.weight(1f),
                         )
@@ -159,45 +228,45 @@ fun AccountsScreen(
 
         // 2. Combinable Multi-Layer Keepalive Matrix
         item(key = "keepalive_matrix_card") {
-            SmallTitle(text = "多维保活策略（可自由组合）")
+            SmallTitle(text = stringResource(R.string.keepalive_section_title))
             Card(modifier = Modifier.fillMaxWidth()) {
                 SwitchPreference(
-                    title = "本地虚拟 VPN 通道保活（强力防杀）",
+                    title = stringResource(R.string.keepalive_vpn_title),
                     summary = when {
-                        vpnKeepAliveActive -> "运行中 · 零流量独立占位通道，不影响网速与 Wi-Fi 认证"
-                        settings.keepAliveVpnEnabled -> "已启用 · 启动认证服务后自动建立零流量保活通道（若与其他 VPN 冲突可关闭）"
-                        else -> "通过零流量本地 TUN 提升澎湃后台优先级，重度杀后台时推荐叠加开启"
+                        vpnKeepAliveActive -> stringResource(R.string.keepalive_vpn_summary_running)
+                        settings.keepAliveVpnEnabled -> stringResource(R.string.keepalive_vpn_summary_enabled)
+                        else -> stringResource(R.string.keepalive_vpn_summary_off)
                     },
                     checked = settings.keepAliveVpnEnabled,
                     onCheckedChange = onToggleVpnKeepAlive,
                 )
                 SwitchPreference(
-                    title = "Wi-Fi 按需防休眠锁（低功耗）",
-                    summary = "仅连 Wi-Fi 时按需持有，断开即释放",
+                    title = stringResource(R.string.keepalive_wifilock_title),
+                    summary = stringResource(R.string.keepalive_wifilock_summary),
                     checked = settings.keepAliveWifiLock,
                     onCheckedChange = { enabled ->
                         onUpdateSettings { it.copy(keepAliveWifiLock = enabled) }
                     },
                 )
                 SwitchPreference(
-                    title = "双引擎自愈守护（Alarm + JobScheduler）",
-                    summary = "Alarm + JobScheduler 双通道巡检与划卡快拉",
+                    title = stringResource(R.string.keepalive_watchdog_title),
+                    summary = stringResource(R.string.keepalive_watchdog_summary),
                     checked = settings.keepAliveWatchdogEnabled,
                     onCheckedChange = { enabled ->
                         onUpdateSettings { it.copy(keepAliveWatchdogEnabled = enabled) }
                     },
                 )
                 SwitchPreference(
-                    title = "息屏常驻 CPU 唤醒锁（默认无需开启）",
-                    summary = "默认已用瞬时锁，仅极端断网机型开启",
+                    title = stringResource(R.string.keepalive_wakelock_title),
+                    summary = stringResource(R.string.keepalive_wakelock_summary),
                     checked = settings.keepScreenOffWakeLock,
                     onCheckedChange = { enabled ->
                         onUpdateSettings { it.copy(keepScreenOffWakeLock = enabled) }
                     },
                 )
                 SwitchPreference(
-                    title = "开机自启保活服务",
-                    summary = "重启后自动恢复后台 Wi-Fi 监听",
+                    title = stringResource(R.string.keepalive_boot_title),
+                    summary = stringResource(R.string.keepalive_boot_summary),
                     checked = settings.autoStartOnBoot,
                     onCheckedChange = { enabled ->
                         onUpdateSettings { it.copy(autoStartOnBoot = enabled) }
@@ -208,40 +277,49 @@ fun AccountsScreen(
 
         // 3. Real System Permission & HyperOS Keepalive Health Check
         item(key = "permissions_card") {
-            SmallTitle(text = "系统权限与保活体检")
+            SmallTitle(text = stringResource(R.string.permissions_section_title))
             Card(modifier = Modifier.fillMaxWidth()) {
                 ArrowPreference(
-                    title = "通知栏保活权限",
-                    summary = if (hasNotificationPermission) "已授权 · 前台服务常驻状态栏显示实时心跳" else "未授权 · 点击开启以防前台服务被系统回收",
+                    title = stringResource(R.string.perm_notification_title),
+                    summary = if (hasNotificationPermission) {
+                        stringResource(R.string.perm_notification_granted)
+                    } else {
+                        stringResource(R.string.perm_notification_denied)
+                    },
                     onClick = onRequestNotificationPermission,
                 )
                 ArrowPreference(
-                    title = "读取 Wi-Fi 名称（精确定位）",
+                    title = stringResource(R.string.perm_location_title),
                     summary = if (hasLocationPermission) {
-                        "已授权" + (currentWifiSsid?.let { " · 当前 Wi-Fi：$it" } ?: " · 当前未连 Wi-Fi")
+                        currentWifiSsid?.let { stringResource(R.string.perm_location_granted_ssid, it) }
+                            ?: stringResource(R.string.perm_location_granted_no_ssid)
                     } else {
-                        "未授权 · 仅在需要显示 Wi-Fi 名称或启用 SSID 白名单时才需开启"
+                        stringResource(R.string.perm_location_denied)
                     },
                     onClick = onRequestLocationPermission,
                 )
                 ArrowPreference(
-                    title = "忽略电池优化白名单",
-                    summary = if (isIgnoringBatteryOpt) "已开启 · 息屏后可按时发送心跳" else "未开启 · 点击加入白名单防止息屏断网",
+                    title = stringResource(R.string.perm_battery_title),
+                    summary = if (isIgnoringBatteryOpt) {
+                        stringResource(R.string.perm_battery_granted)
+                    } else {
+                        stringResource(R.string.perm_battery_denied)
+                    },
                     onClick = onOpenBatteryOpt,
                 )
                 ArrowPreference(
-                    title = "${romProfile.family.shortName} 自启动管理",
-                    summary = "直达本机「${romProfile.fullTitle}」自启动白名单页面",
+                    title = stringResource(R.string.perm_autostart_title, romProfile.family.shortName),
+                    summary = stringResource(R.string.perm_autostart_summary, romProfile.fullTitle),
                     onClick = onOpenRomAutoStart,
                 )
                 ArrowPreference(
-                    title = "${romProfile.family.shortName} 省电策略（设为无限制）",
-                    summary = "关闭后台冻结与墓碑限制，防止息屏后心跳被系统延迟",
+                    title = stringResource(R.string.perm_battery_saver_title, romProfile.family.shortName),
+                    summary = stringResource(R.string.perm_battery_saver_summary),
                     onClick = onOpenRomBatterySaver,
                 )
                 ArrowPreference(
-                    title = "系统应用详情页",
-                    summary = "可检查权限、关闭「暂停未使用的应用活动」或手动管理通知",
+                    title = stringResource(R.string.perm_app_details_title),
+                    summary = stringResource(R.string.perm_app_details_summary),
                     onClick = onOpenAppDetails,
                 )
                 Column(
@@ -251,15 +329,15 @@ fun AccountsScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "本机保活清单 · ${romProfile.fullTitle}",
-                        fontSize = 13.sp,
+                        text = stringResource(R.string.rom_guide_title, romProfile.fullTitle),
+                        fontSize = AppType.Footnote,
                         fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.primary,
+                        color = MiuixTheme.colorScheme.onSurface,
                     )
                     romProfile.guideSteps.forEach { step ->
                         Text(
                             text = step,
-                            fontSize = 12.sp,
+                            fontSize = AppType.Caption,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
@@ -269,22 +347,22 @@ fun AccountsScreen(
 
         // 4. Wi-Fi Auto-Detection Policies
         item(key = "policy_card") {
-            SmallTitle(text = "Wi-Fi 自动感知与隔离策略")
+            SmallTitle(text = stringResource(R.string.policy_section_title))
             Card(modifier = Modifier.fillMaxWidth()) {
                 SwitchPreference(
-                    title = "切换 AP / IP 变更时自动重认证",
-                    summary = "漫游切换 AP 导致内网 IP 变化时自动重连",
+                    title = stringResource(R.string.policy_reauth_title),
+                    summary = stringResource(R.string.policy_reauth_summary),
                     checked = settings.reauthOnIpChange,
                     onCheckedChange = { enabled ->
                         onUpdateSettings { it.copy(reauthOnIpChange = enabled) }
                     },
                 )
                 SwitchPreference(
-                    title = "开启 Wi-Fi 名称（SSID）白名单",
+                    title = stringResource(R.string.policy_ssid_title),
                     summary = if (!hasLocationPermission && settings.ssidFilterEnabled) {
-                        "提示：尚未授予定位权限，无法读取 SSID，请先在上方点击授权"
+                        stringResource(R.string.policy_ssid_summary_no_perm)
                     } else {
-                        "默认通过 204 探测自动识别校园网；开启后仅对指定 Wi-Fi 触发认证"
+                        stringResource(R.string.policy_ssid_summary)
                     },
                     checked = settings.ssidFilterEnabled,
                     onCheckedChange = { enabled ->
@@ -300,8 +378,11 @@ fun AccountsScreen(
                     ) {
                         TextField(
                             value = ssidText,
-                            onValueChange = { ssidText = it },
-                            label = "允许的 Wi-Fi 名称（英文逗号分隔）",
+                            onValueChange = {
+                                ssidText = it
+                                ssidSaved = false
+                            },
+                            label = stringResource(R.string.policy_ssid_field_label),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -310,22 +391,37 @@ fun AccountsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             TextButton(
-                                text = "保存白名单",
+                                text = if (ssidSaved) {
+                                    stringResource(R.string.common_saved)
+                                } else {
+                                    stringResource(R.string.policy_ssid_save)
+                                },
                                 onClick = {
                                     onUpdateSettings { it.copy(allowedSsidsCsv = ssidText.trim()) }
+                                    ssidSaved = true
                                 },
+                                enabled = ssidDirty,
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.textButtonColorsPrimary(),
                             )
                             TextButton(
-                                text = if (!currentWifiSsid.isNullOrBlank()) "填入当前 Wi-Fi" else "授权读取 Wi-Fi",
+                                text = if (!currentWifiSsid.isNullOrBlank()) {
+                                    stringResource(R.string.policy_ssid_fill_current)
+                                } else {
+                                    stringResource(R.string.policy_ssid_request_perm)
+                                },
                                 onClick = {
                                     if (!currentWifiSsid.isNullOrBlank()) {
-                                        val existing = ssidText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+                                        val existing = ssidText
+                                            .split(",", ";", "\n")
+                                            .map { it.trim() }
+                                            .filter { it.isNotEmpty() }
+                                            .toMutableSet()
                                         existing.add(currentWifiSsid)
                                         val merged = existing.joinToString(",")
                                         ssidText = merged
                                         onUpdateSettings { it.copy(allowedSsidsCsv = merged) }
+                                        ssidSaved = true
                                     } else {
                                         onRequestLocationPermission()
                                     }
@@ -333,44 +429,25 @@ fun AccountsScreen(
                                 modifier = Modifier.weight(1f),
                             )
                         }
+                        if (ssidDirty) {
+                            Text(
+                                text = stringResource(R.string.common_unsaved_hint),
+                                fontSize = AppType.Caption,
+                                color = appColors.warning,
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // 5. Protocol & Appearance Settings
+        // 5. Appearance Settings (protocol & debug internals collapsed behind a toggle)
         item(key = "protocol_appearance_card") {
-            SmallTitle(text = "协议与外观设置")
+            SmallTitle(text = stringResource(R.string.appearance_section_title))
             Card(modifier = Modifier.fillMaxWidth()) {
-                val uaValues = remember {
-                    listOf(
-                        ProtocolConstants.DEFAULT_USER_AGENT,
-                        ProtocolConstants.DEFAULT_LEGACY_USER_AGENT,
-                    )
-                }
-                val uaLabels = remember {
-                    listOf(
-                        "2093 · 新版动态 ZSM v2（默认）",
-                        "2089 · 旧版固定 ZSM（兼容老网关）",
-                    )
-                }
-                val uaSelected = uaValues.indexOf(settings.userAgent).coerceAtLeast(0)
-                OverlayDropdownPreference(
-                    title = "客户端 User-Agent",
-                    summary = if (uaSelected == 0) {
-                        "CCTP/android64_vpn/2093 · 适配新网关与动态算法"
-                    } else {
-                        "CCTP/android64_vpn/2089 · 适配未升级旧网关"
-                    },
-                    items = uaLabels,
-                    selectedIndex = uaSelected,
-                    onSelectedIndexChange = { idx ->
-                        onUpdateSettings { it.copy(userAgent = uaValues[idx]) }
-                    },
-                )
                 val themeItems = remember { ThemeModeOption.entries.map { it.label } }
                 OverlayDropdownPreference(
-                    title = "主题色彩模式",
+                    title = stringResource(R.string.appearance_theme_title),
                     items = themeItems,
                     selectedIndex = ThemeModeOption.entries.indexOf(settings.themeMode),
                     onSelectedIndexChange = { idx ->
@@ -379,7 +456,7 @@ fun AccountsScreen(
                 )
                 val navItems = remember { NavBarStyle.entries.map { it.label } }
                 OverlayDropdownPreference(
-                    title = "导航栏风格",
+                    title = stringResource(R.string.appearance_navbar_title),
                     items = navItems,
                     selectedIndex = NavBarStyle.entries.indexOf(settings.navBarStyle),
                     onSelectedIndexChange = { idx ->
@@ -388,65 +465,130 @@ fun AccountsScreen(
                 )
                 if (settings.navBarStyle == NavBarStyle.GLASS) {
                     SwitchPreference(
-                        title = "液态玻璃实时背景模糊",
-                        summary = "控制底部胶囊的实时模糊效果",
+                        title = stringResource(R.string.appearance_blur_title),
+                        summary = stringResource(R.string.appearance_blur_summary),
                         checked = settings.enableBlur,
                         onCheckedChange = { enabled ->
                             onUpdateSettings { it.copy(enableBlur = enabled) }
                         },
                     )
                 }
-                SwitchPreference(
-                    title = "记录详细调试日志",
-                    summary = "输出请求路径与校验摘要（已脱敏）",
-                    checked = settings.debugLogging,
-                    onCheckedChange = { enabled ->
-                        onUpdateSettings { it.copy(debugLogging = enabled) }
+                TextButton(
+                    text = if (showAdvancedProtocol) {
+                        stringResource(R.string.appearance_advanced_collapse)
+                    } else {
+                        stringResource(R.string.appearance_advanced_expand)
                     },
-                )
-                Column(
+                    onClick = { showAdvancedProtocol = !showAdvancedProtocol },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextField(
-                        value = captiveUrlText,
-                        onValueChange = { captiveUrlText = it },
-                        label = "连通性探测地址（204）",
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+                if (showAdvancedProtocol) {
+                    val uaValues = remember {
+                        listOf(
+                            ProtocolConstants.DEFAULT_USER_AGENT,
+                            ProtocolConstants.DEFAULT_LEGACY_USER_AGENT,
+                        )
+                    }
+                    val uaLabels = listOf(
+                        stringResource(R.string.appearance_ua_option_new),
+                        stringResource(R.string.appearance_ua_option_legacy),
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    val uaSelected = uaValues.indexOf(settings.userAgent).coerceAtLeast(0)
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.appearance_ua_title),
+                        summary = if (uaSelected == 0) {
+                            stringResource(R.string.appearance_ua_summary_new)
+                        } else {
+                            stringResource(R.string.appearance_ua_summary_legacy)
+                        },
+                        items = uaLabels,
+                        selectedIndex = uaSelected,
+                        onSelectedIndexChange = { idx ->
+                            onUpdateSettings { it.copy(userAgent = uaValues[idx]) }
+                        },
+                    )
+                    SwitchPreference(
+                        title = stringResource(R.string.appearance_debug_log_title),
+                        summary = stringResource(R.string.appearance_debug_log_summary),
+                        checked = settings.debugLogging,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings { it.copy(debugLogging = enabled) }
+                        },
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        TextButton(
-                            text = "保存地址",
-                            onClick = {
-                                onUpdateSettings {
-                                    it.copy(captiveUrl = captiveUrlText.trim().ifEmpty { ProtocolConstants.DEFAULT_CAPTIVE_URL })
-                                }
+                        TextField(
+                            value = captiveUrlText,
+                            onValueChange = {
+                                captiveUrlText = it
+                                captiveSaved = false
                             },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            label = stringResource(R.string.appearance_captive_label),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        TextButton(
-                            text = "恢复默认",
-                            onClick = {
-                                captiveUrlText = ProtocolConstants.DEFAULT_CAPTIVE_URL
-                                onUpdateSettings { it.copy(captiveUrl = ProtocolConstants.DEFAULT_CAPTIVE_URL) }
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TextButton(
+                                text = if (captiveSaved) {
+                                    stringResource(R.string.common_saved)
+                                } else {
+                                    stringResource(R.string.appearance_captive_save)
+                                },
+                                onClick = {
+                                    captiveUrlText = captiveNormalized
+                                    onUpdateSettings { it.copy(captiveUrl = captiveNormalized) }
+                                    captiveSaved = true
+                                },
+                                enabled = captiveDirty,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                            )
+                            TextButton(
+                                text = stringResource(R.string.appearance_captive_reset),
+                                onClick = {
+                                    captiveUrlText = ProtocolConstants.DEFAULT_CAPTIVE_URL
+                                    onUpdateSettings { it.copy(captiveUrl = ProtocolConstants.DEFAULT_CAPTIVE_URL) }
+                                    captiveSaved = true
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (captiveDirty) {
+                            Text(
+                                text = stringResource(R.string.common_unsaved_hint),
+                                fontSize = AppType.Caption,
+                                color = appColors.warning,
+                            )
+                        }
                     }
                 }
             }
         }
     }
-}
 
-private fun maskUser(user: String): String {
-    if (user.length <= 4) return user
-    return user.take(3) + "****" + user.takeLast(2)
+    pendingDelete?.let { acc ->
+        AppConfirmDialog(
+            title = stringResource(R.string.accounts_delete_title),
+            message = stringResource(
+                R.string.accounts_delete_message,
+                acc.label.ifBlank { maskAccountId(acc.user) },
+            ),
+            confirmText = stringResource(R.string.action_delete),
+            destructive = true,
+            onConfirm = {
+                onDeleteAccount(acc.id)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null },
+        )
+    }
 }

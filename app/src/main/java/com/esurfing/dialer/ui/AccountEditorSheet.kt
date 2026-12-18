@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,9 +14,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.esurfing.dialer.R
 import com.esurfing.dialer.data.AccountProfile
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -60,12 +64,24 @@ fun AccountEditorSheet(
     }
 
     val isWuyiPreset = portalAutoLogin && portalUrl.contains("172.17.18.2")
+    val cctpPresetLabel = stringResource(R.string.editor_preset_cctp)
+    val wuyiPresetLabel = stringResource(R.string.editor_preset_wuyi)
+    val presetHint = when {
+        !portalAutoLogin -> stringResource(R.string.editor_preset_hint_cctp)
+        isWuyiPreset -> stringResource(R.string.editor_preset_hint_wuyi)
+        else -> stringResource(R.string.editor_preset_hint_portal)
+    }
+    val detectedMac = detectedWifiMac
 
     GlassBottomSheet(
         show = show,
         onDismissRequest = onDismiss,
         backdrop = backdrop,
-        title = if (initial.user.isEmpty()) "添加校园网账号" else "编辑校园网账号",
+        title = if (initial.user.isEmpty()) {
+            stringResource(R.string.editor_title_add)
+        } else {
+            stringResource(R.string.editor_title_edit)
+        },
     ) {
         Column(
             modifier = Modifier
@@ -75,8 +91,8 @@ fun AccountEditorSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "一键校园预设",
-                fontSize = 12.sp,
+                text = stringResource(R.string.editor_preset_label),
+                fontSize = AppType.Caption,
                 fontWeight = FontWeight.Medium,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -85,7 +101,7 @@ fun AccountEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TextButton(
-                    text = "纯天翼（无网页）",
+                    text = if (!portalAutoLogin) "✓ $cctpPresetLabel" else cctpPresetLabel,
                     onClick = {
                         portalAutoLogin = false
                         portalUrl = ""
@@ -102,13 +118,13 @@ fun AccountEditorSheet(
                     },
                 )
                 TextButton(
-                    text = "五邑大学（含网页）",
+                    text = if (isWuyiPreset) "✓ $wuyiPresetLabel" else wuyiPresetLabel,
                     onClick = {
                         portalAutoLogin = true
                         portalUrl = AccountProfile.WUYI_PORTAL_URL
                         showAdvancedPortal = true
-                        if (portalMac.isBlank() && !detectedWifiMac.isNullOrBlank()) {
-                            portalMac = detectedWifiMac
+                        if (portalMac.isBlank() && !detectedMac.isNullOrBlank()) {
+                            portalMac = detectedMac
                         }
                         if (label.isBlank() || label == "天翼校园网") {
                             label = "五邑大学校园网"
@@ -122,10 +138,15 @@ fun AccountEditorSheet(
                     },
                 )
             }
+            Text(
+                text = presetHint,
+                fontSize = AppType.Caption,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
 
             Text(
-                text = "一、天翼校园网客户端账密（CCTP 认证）",
-                fontSize = 13.sp,
+                text = stringResource(R.string.editor_section_cctp),
+                fontSize = AppType.Footnote,
                 fontWeight = FontWeight.SemiBold,
                 color = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 4.dp),
@@ -133,38 +154,40 @@ fun AccountEditorSheet(
             TextField(
                 value = label,
                 onValueChange = { label = it },
-                label = "备注名称（如 五邑大学校园网）",
+                label = stringResource(R.string.editor_label_field),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             TextField(
                 value = user,
                 onValueChange = { user = it },
-                label = "天翼客户端账号（宽带账号 / 手机号）",
+                label = stringResource(R.string.editor_user_field),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             TextField(
                 value = password,
                 onValueChange = { password = it },
-                label = "天翼客户端登录密码",
+                label = stringResource(R.string.editor_password_field),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
             )
             TextField(
                 value = smsCode,
                 onValueChange = { smsCode = it },
-                label = "预设短信验证码（一般留空，需要时自动弹窗）",
+                label = stringResource(R.string.editor_sms_field),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
 
             SwitchPreference(
-                title = "启用网页 Portal 认证（H3C）",
+                title = stringResource(R.string.editor_portal_switch_title),
                 summary = if (portalAutoLogin) {
-                    "已开启 · 先自动通过网页 Portal 登录，再自动完成天翼客户端认证（仅五邑大学已完整适配）"
+                    stringResource(R.string.editor_portal_switch_summary_on)
                 } else {
-                    "默认关闭（仅进行天翼客户端认证）。网页自动登录目前仅针对五邑大学适配，其他高校请按需填写本校 Portal 地址测试"
+                    stringResource(R.string.editor_portal_switch_summary_off)
                 },
                 checked = portalAutoLogin,
                 onCheckedChange = { enabled ->
@@ -173,8 +196,8 @@ fun AccountEditorSheet(
                         if (portalUrl.isBlank()) {
                             portalUrl = AccountProfile.WUYI_PORTAL_URL
                         }
-                        if (portalMac.isBlank() && !detectedWifiMac.isNullOrBlank()) {
-                            portalMac = detectedWifiMac
+                        if (portalMac.isBlank() && !detectedMac.isNullOrBlank()) {
+                            portalMac = detectedMac
                         }
                         showAdvancedPortal = true
                     }
@@ -183,66 +206,73 @@ fun AccountEditorSheet(
 
             if (portalAutoLogin) {
                 Text(
-                    text = "二、网页认证登录账密（H3C Portal）",
-                    fontSize = 13.sp,
+                    text = stringResource(R.string.editor_section_portal),
+                    fontSize = AppType.Footnote,
                     fontWeight = FontWeight.SemiBold,
                     color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Text(
-                    text = "以下为五邑大学等校园网「网页认证」的独立登录账号与密码。若网页认证账密与上方天翼客户端账密不同，请务必在此填写；若完全相同则留空自动复用。",
-                    fontSize = 12.sp,
+                    text = stringResource(R.string.editor_portal_desc),
+                    fontSize = AppType.Caption,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 TextField(
                     value = portalUrl,
                     onValueChange = { portalUrl = it },
-                    label = "网页认证 Portal 地址（五邑大学已默认填入）",
+                    label = stringResource(R.string.editor_portal_url_field),
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (showAdvancedPortal) {
                     TextField(
                         value = portalUser,
                         onValueChange = { portalUser = it },
-                        label = "网页认证账号（如校园网学号；留空同上方）",
+                        label = stringResource(R.string.editor_portal_user_field),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     TextField(
                         value = portalPassword,
                         onValueChange = { portalPassword = it },
-                        label = "网页认证密码（留空则复用上方密码）",
+                        label = stringResource(R.string.editor_portal_password_field),
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     TextField(
                         value = portalMac,
                         onValueChange = { portalMac = it },
-                        label = if (!detectedWifiMac.isNullOrBlank()) {
-                            "设备 Wi-Fi MAC（已自动识别 $detectedWifiMac）"
+                        label = if (!detectedMac.isNullOrBlank()) {
+                            stringResource(R.string.editor_portal_mac_field_detected, detectedMac)
                         } else {
-                            "设备 Wi-Fi MAC（留空自动获取本机或网关回传 MAC）"
+                            stringResource(R.string.editor_portal_mac_field_manual)
                         },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (!detectedWifiMac.isNullOrBlank() && !portalMac.equals(detectedWifiMac, ignoreCase = true)) {
+                    if (!detectedMac.isNullOrBlank() && !portalMac.equals(detectedMac, ignoreCase = true)) {
                         TextButton(
-                            text = "一键填入本机 Wi-Fi MAC ($detectedWifiMac)",
-                            onClick = { portalMac = detectedWifiMac },
+                            text = stringResource(R.string.editor_portal_mac_fill, detectedMac),
+                            onClick = { portalMac = detectedMac },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                    } else if (detectedWifiMac.isNullOrBlank()) {
+                    } else if (detectedMac.isNullOrBlank()) {
                         Text(
-                            text = "说明：认证时会自动优先读取本机 Wi-Fi MAC 及校园网网关跳转参数中的真实 MAC；若 Android 14+ 隐私策略限制本地读取且网关未下发，也可从「系统设置 → WLAN 详情 → 设备 MAC」复制填入。",
-                            fontSize = 11.sp,
+                            text = stringResource(R.string.editor_portal_mac_note),
+                            fontSize = AppType.Micro,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
                 }
                 TextButton(
-                    text = if (showAdvancedPortal) "收起网页认证独立账密" else "展开网页认证独立账密",
+                    text = if (showAdvancedPortal) {
+                        stringResource(R.string.editor_portal_advanced_collapse)
+                    } else {
+                        stringResource(R.string.editor_portal_advanced_expand)
+                    },
                     onClick = { showAdvancedPortal = !showAdvancedPortal },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -255,12 +285,12 @@ fun AccountEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 TextButton(
-                    text = "取消",
+                    text = stringResource(R.string.common_cancel),
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(
-                    text = "保存账号",
+                    text = stringResource(R.string.editor_save),
                     enabled = user.isNotBlank() && password.isNotBlank(),
                     onClick = {
                         onSave(

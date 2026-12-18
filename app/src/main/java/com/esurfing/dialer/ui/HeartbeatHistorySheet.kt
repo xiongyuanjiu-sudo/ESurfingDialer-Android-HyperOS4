@@ -13,16 +13,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.esurfing.dialer.R
 import com.esurfing.dialer.core.engine.DialerSnapshot
 import com.esurfing.dialer.core.engine.HeartbeatRecord
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -49,29 +53,33 @@ fun HeartbeatHistorySheet(
     onSendKeepNow: () -> Unit,
     onClearHistory: () -> Unit,
 ) {
+    var confirmClear by remember { mutableStateOf(false) }
+    // Cap the sheet to the current window instead of a fixed dp value so landscape / small screens still fit.
+    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.75f).dp
+
     GlassBottomSheet(
         show = show,
         onDismissRequest = onDismiss,
         backdrop = backdrop,
-        title = "KEEP 心跳时间记录",
+        title = stringResource(R.string.hb_sheet_title),
     ) {
         val records = snapshot.heartbeatHistory.asReversed()
         val s = snapshot.session
         val lastKeepText = if (snapshot.lastKeepAtMs > 0L) {
             formatTimestamp(snapshot.lastKeepAtMs, HB_FULL_FMT)
         } else {
-            "暂无记录"
+            stringResource(R.string.hb_summary_none)
         }
         val onlineDurationText = if (snapshot.connectedSinceMs > 0L) {
             formatDuration((System.currentTimeMillis() - snapshot.connectedSinceMs).coerceAtLeast(0L))
         } else {
-            "未建立会话"
+            stringResource(R.string.hb_summary_no_session)
         }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 540.dp)
+                .heightIn(max = maxSheetHeight)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -84,19 +92,45 @@ fun HeartbeatHistorySheet(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    SummaryRow("累计成功心跳", "${snapshot.keepSuccessCount} 次")
-                    SummaryRow("最近一次心跳", lastKeepText)
-                    SummaryRow(
-                        "下次保活倒计时",
-                        if (snapshot.keepIntervalSec > 0) "${snapshot.nextKeepRemainingSec}s / 周期 ${snapshot.keepIntervalSec}s"
-                        else "未激活",
+                    AppInfoRow(
+                        label = stringResource(R.string.hb_summary_keep_total),
+                        value = stringResource(R.string.hb_summary_count_value, snapshot.keepSuccessCount),
                     )
-                    SummaryRow("本次会话在线", onlineDurationText)
+                    AppInfoRow(
+                        label = stringResource(R.string.hb_summary_last_keep),
+                        value = lastKeepText,
+                    )
+                    AppInfoRow(
+                        label = stringResource(R.string.hb_summary_next_keep),
+                        value = if (snapshot.keepIntervalSec > 0) {
+                            stringResource(
+                                R.string.hb_summary_next_keep_value,
+                                snapshot.nextKeepRemainingSec,
+                                snapshot.keepIntervalSec,
+                            )
+                        } else {
+                            stringResource(R.string.hb_summary_inactive)
+                        },
+                    )
+                    AppInfoRow(
+                        label = stringResource(R.string.hb_summary_online_duration),
+                        value = onlineDurationText,
+                    )
                     if (s.userIp.isNotEmpty() || s.acIp.isNotEmpty()) {
-                        SummaryRow("认证 IP / 网关", "${s.userIp.ifEmpty { "-" }} / ${s.acIp.ifEmpty { "-" }}")
+                        AppInfoRow(
+                            label = stringResource(R.string.hb_summary_ip_gateway),
+                            value = stringResource(R.string.diag_info_gateway_value, s.userIp.ifEmpty { "-" }, s.acIp.ifEmpty { "-" }),
+                        )
                     }
                     if (s.algorithmName != "未协商") {
-                        SummaryRow("加密协议", "${s.algorithmName}${if (s.dynamicZsm) " (动态ZSM)" else ""}")
+                        AppInfoRow(
+                            label = stringResource(R.string.hb_summary_crypto),
+                            value = if (s.dynamicZsm) {
+                                stringResource(R.string.hb_crypto_dynamic, s.algorithmName)
+                            } else {
+                                s.algorithmName
+                            },
+                        )
                     }
                 }
             }
@@ -107,14 +141,14 @@ fun HeartbeatHistorySheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 TextButton(
-                    text = "立即发送心跳",
+                    text = stringResource(R.string.action_keep_now),
                     onClick = onSendKeepNow,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 TextButton(
-                    text = "清空记录",
-                    onClick = onClearHistory,
+                    text = stringResource(R.string.hb_clear_action),
+                    onClick = { confirmClear = true },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -128,16 +162,16 @@ fun HeartbeatHistorySheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "历史时间线（最近 ${records.size} 条）",
-                        fontSize = 13.sp,
+                        text = stringResource(R.string.hb_timeline_title, records.size),
+                        fontSize = AppType.Footnote,
                         fontWeight = FontWeight.Medium,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     HorizontalDivider()
                     if (records.isEmpty()) {
                         Text(
-                            text = "尚未产生 KEEP 心跳记录。认证成功后将按校园网网关下发的周期自动记录每次心跳时间与耗时。",
-                            fontSize = 13.sp,
+                            text = stringResource(R.string.hb_timeline_empty),
+                            fontSize = AppType.Footnote,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.padding(vertical = 8.dp),
                         )
@@ -155,11 +189,41 @@ fun HeartbeatHistorySheet(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
+
+    if (confirmClear) {
+        AppConfirmDialog(
+            title = stringResource(R.string.hb_clear_title),
+            message = stringResource(R.string.hb_clear_message),
+            confirmText = stringResource(R.string.action_clear),
+            destructive = true,
+            onConfirm = {
+                onClearHistory()
+                confirmClear = false
+            },
+            onDismiss = { confirmClear = false },
+        )
+    }
 }
 
 @Composable
 private fun HeartbeatRecordRow(rec: HeartbeatRecord) {
-    val dotColor = if (rec.success) Color(0xFF00B578) else Color(0xFFD94A4A)
+    val appColors = LocalAppColors.current
+    val dotColor = if (rec.success) appColors.success else appColors.danger
+    val badgeText = stringResource(
+        R.string.hb_record_badge,
+        rec.trigger,
+        stringResource(if (rec.success) R.string.hb_record_success else R.string.hb_record_fail),
+    )
+    val seqPart = if (rec.seq > 0) stringResource(R.string.hb_record_seq, rec.seq) else null
+    val latencyPart = stringResource(R.string.hb_record_latency, rec.latencyMs)
+    val intervalPart = if (rec.nextIntervalSec > 0) {
+        stringResource(R.string.hb_record_next_interval, rec.nextIntervalSec)
+    } else {
+        null
+    }
+    val detailText = listOfNotNull(seqPart, latencyPart, intervalPart, rec.detail.ifEmpty { null })
+        .joinToString(" · ")
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -183,31 +247,26 @@ private fun HeartbeatRecordRow(rec: HeartbeatRecord) {
             ) {
                 Text(
                     text = formatTimestamp(rec.timestampMs, HB_FULL_FMT),
-                    fontSize = 13.sp,
+                    fontSize = AppType.Footnote,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(AppShapes.badge)
                         .background(dotColor.copy(alpha = 0.14f))
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        text = "${rec.trigger} · ${if (rec.success) "成功" else "失败"}",
-                        fontSize = 11.sp,
+                        text = badgeText,
+                        fontSize = AppType.Micro,
                         color = dotColor,
                         fontWeight = FontWeight.Medium,
                     )
                 }
             }
             Text(
-                text = buildString {
-                    if (rec.seq > 0) append("#${rec.seq} · ")
-                    append("耗时 ${rec.latencyMs}ms")
-                    if (rec.nextIntervalSec > 0) append(" · 下次间隔 ${rec.nextIntervalSec}s")
-                    if (rec.detail.isNotEmpty()) append(" · ${rec.detail}")
-                },
-                fontSize = 12.sp,
+                text = detailText,
+                fontSize = AppType.Caption,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
@@ -215,22 +274,15 @@ private fun HeartbeatRecordRow(rec: HeartbeatRecord) {
 }
 
 @Composable
-private fun SummaryRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Text(
-            text = value,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-        )
+private fun formatDuration(durationMs: Long): String {
+    val totalSec = durationMs / 1000L
+    val hours = totalSec / 3600L
+    val minutes = (totalSec % 3600L) / 60L
+    val secs = totalSec % 60L
+    return when {
+        hours > 0 -> stringResource(R.string.hb_duration_hours_minutes, hours, minutes)
+        minutes > 0 -> stringResource(R.string.hb_duration_minutes_seconds, minutes, secs)
+        else -> stringResource(R.string.hb_duration_seconds, secs)
     }
 }
 
@@ -241,15 +293,3 @@ private fun formatTimestamp(timestampMs: Long, fmt: DateTimeFormatter): String =
     runCatching {
         Instant.ofEpochMilli(timestampMs).atZone(ZoneId.systemDefault()).format(fmt)
     }.getOrDefault("--:--:--")
-
-private fun formatDuration(durationMs: Long): String {
-    val totalSec = durationMs / 1000L
-    val hours = totalSec / 3600L
-    val minutes = (totalSec % 3600L) / 60L
-    val secs = totalSec % 60L
-    return when {
-        hours > 0 -> "${hours}小时 ${minutes}分"
-        minutes > 0 -> "${minutes}分 ${secs}秒"
-        else -> "${secs}秒"
-    }
-}

@@ -13,12 +13,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.esurfing.dialer.R
 import com.esurfing.dialer.data.AccountProfile
 import com.esurfing.dialer.data.NavBarStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -34,6 +37,11 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.icon.symbol.Profile
+import top.yukonga.miuix.kmp.icon.symbol.Wlan
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 @Composable
 fun ESurfingRootScreen(
@@ -57,17 +65,31 @@ fun ESurfingRootScreen(
     var showAccountSheet by remember { mutableStateOf(false) }
     var showHeartbeatSheet by remember { mutableStateOf(false) }
 
-    val scrollBehavior = MiuixScrollBehavior()
+    // Keeps each tab's scroll position and saveable UI state alive across tab switches.
+    val saveableStateHolder = rememberSaveableStateHolder()
+    // One scroll behavior per tab so a collapsed title on one tab does not leak into another.
+    val scrollBehaviors = listOf(MiuixScrollBehavior(), MiuixScrollBehavior(), MiuixScrollBehavior())
+    val scrollBehavior = scrollBehaviors[selectedTab.coerceIn(0, scrollBehaviors.lastIndex)]
+
     val useGlassBlur = settings.navBarStyle == NavBarStyle.GLASS && settings.enableBlur
     val backdrop = rememberLayerBackdrop()
     val activeBackdrop = if (useGlassBlur) backdrop else null
 
-    val tabTitles = remember { listOf("天翼校园认证", "账号与策略", "诊断与日志") }
-    val navItems = remember {
+    val tabTitles = listOf(
+        stringResource(R.string.app_name),
+        stringResource(R.string.tab_accounts_title),
+        stringResource(R.string.tab_diagnostics_title),
+    )
+    val navLabels = listOf(
+        stringResource(R.string.nav_status),
+        stringResource(R.string.nav_accounts),
+        stringResource(R.string.nav_diagnostics),
+    )
+    val navIcons = remember {
         listOf(
-            GlassNavigationItem(icon = NavIcons.Wifi, label = "状态"),
-            GlassNavigationItem(icon = NavIcons.Account, label = "账号"),
-            GlassNavigationItem(icon = NavIcons.Terminal, label = "诊断"),
+            MiuixIcons.Symbol.Wlan.toImageVector(),
+            MiuixIcons.Symbol.Profile.toImageVector(),
+            MiuixIcons.Symbol.Document.toImageVector(),
         )
     }
 
@@ -98,13 +120,16 @@ fun ESurfingRootScreen(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = tabTitles[selectedTab],
+                title = tabTitles[selectedTab.coerceIn(0, tabTitles.lastIndex)],
                 scrollBehavior = scrollBehavior,
             )
         },
         bottomBar = {
             when (settings.navBarStyle) {
                 NavBarStyle.GLASS -> {
+                    val glassItems = navIcons.mapIndexed { index, icon ->
+                        GlassNavigationItem(icon = icon, label = navLabels[index])
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -112,7 +137,7 @@ fun ESurfingRootScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         GlassNavigationBar(
-                            items = navItems,
+                            items = glassItems,
                             selectedIndex = selectedTab,
                             onSelect = { selectedTab = it },
                             backdrop = activeBackdrop,
@@ -123,12 +148,12 @@ fun ESurfingRootScreen(
 
                 NavBarStyle.FLOATING -> {
                     FloatingNavigationBar {
-                        navItems.forEachIndexed { index, item ->
+                        navIcons.forEachIndexed { index, icon ->
                             FloatingNavigationBarItem(
                                 selected = selectedTab == index,
                                 onClick = { selectedTab = index },
-                                icon = item.icon,
-                                label = item.label.orEmpty(),
+                                icon = icon,
+                                label = navLabels[index],
                             )
                         }
                     }
@@ -136,12 +161,12 @@ fun ESurfingRootScreen(
 
                 NavBarStyle.ATTACHED -> {
                     NavigationBar {
-                        navItems.forEachIndexed { index, item ->
+                        navIcons.forEachIndexed { index, icon ->
                             NavigationBarItem(
                                 selected = selectedTab == index,
                                 onClick = { selectedTab = index },
-                                icon = item.icon,
-                                label = item.label.orEmpty(),
+                                icon = icon,
+                                label = navLabels[index],
                             )
                         }
                     }
@@ -154,98 +179,100 @@ fun ESurfingRootScreen(
                 .fillMaxSize()
                 .then(if (useGlassBlur) Modifier.layerBackdrop(backdrop) else Modifier),
         ) {
-            when (selectedTab) {
-                0 -> {
-                    val snapshot by viewModel.dialerSnapshot.collectAsState()
-                    val isBatteryOptimized = remember(selectedTab, permissionRefreshTick) {
-                        !viewModel.isIgnoringBatteryOptimizations()
+            saveableStateHolder.SaveableStateProvider(key = selectedTab) {
+                when (selectedTab) {
+                    0 -> {
+                        val snapshot by viewModel.dialerSnapshot.collectAsState()
+                        val isBatteryOptimized = remember(selectedTab, permissionRefreshTick) {
+                            !viewModel.isIgnoringBatteryOptimizations()
+                        }
+                        HomeScreen(
+                            snapshot = snapshot,
+                            settings = settings,
+                            romShortName = viewModel.romProfile.family.shortName,
+                            contentPadding = innerPadding,
+                            onToggleDialer = viewModel::toggleDialer,
+                            onReauth = viewModel::triggerReauth,
+                            onOpenAccounts = { selectedTab = 1 },
+                            onOpenDiagnostics = { selectedTab = 2 },
+                            onOpenHeartbeatHistory = { showHeartbeatSheet = true },
+                            onAddAccount = {
+                                editingAccount = AccountProfile.genericPreset()
+                                showAccountSheet = true
+                            },
+                            onOpenBatteryOpt = openBatteryOpt,
+                            isBatteryOptimized = isBatteryOptimized,
+                        )
                     }
-                    HomeScreen(
-                        snapshot = snapshot,
-                        settings = settings,
-                        romShortName = viewModel.romProfile.family.shortName,
-                        contentPadding = innerPadding,
-                        onToggleDialer = viewModel::toggleDialer,
-                        onReauth = viewModel::triggerReauth,
-                        onOpenAccounts = { selectedTab = 1 },
-                        onOpenDiagnostics = { selectedTab = 2 },
-                        onOpenHeartbeatHistory = { showHeartbeatSheet = true },
-                        onAddAccount = {
-                            editingAccount = AccountProfile.genericPreset()
-                            showAccountSheet = true
-                        },
-                        onOpenBatteryOpt = openBatteryOpt,
-                        isBatteryOptimized = isBatteryOptimized,
-                    )
-                }
 
-                1 -> {
-                    val currentWifiSsid by remember(viewModel) {
-                        viewModel.dialerSnapshot.map { it.wifiSsid }.distinctUntilChanged()
-                    }.collectAsState(initial = null)
-                    val vpnKeepAliveActive by viewModel.vpnKeepAliveActive.collectAsState()
-                    val hasNotificationPerm = remember(permissionRefreshTick) {
-                        viewModel.hasNotificationPermission()
+                    1 -> {
+                        val currentWifiSsid by remember(viewModel) {
+                            viewModel.dialerSnapshot.map { it.wifiSsid }.distinctUntilChanged()
+                        }.collectAsState(initial = null)
+                        val vpnKeepAliveActive by viewModel.vpnKeepAliveActive.collectAsState()
+                        val hasNotificationPerm = remember(permissionRefreshTick) {
+                            viewModel.hasNotificationPermission()
+                        }
+                        val hasLocationPerm = remember(permissionRefreshTick) {
+                            viewModel.hasLocationPermission()
+                        }
+                        val ignoringBatteryOpt = remember(permissionRefreshTick) {
+                            viewModel.isIgnoringBatteryOptimizations()
+                        }
+                        AccountsScreen(
+                            settings = settings,
+                            romProfile = viewModel.romProfile,
+                            currentWifiSsid = currentWifiSsid,
+                            vpnKeepAliveActive = vpnKeepAliveActive,
+                            hasNotificationPermission = hasNotificationPerm,
+                            hasLocationPermission = hasLocationPerm,
+                            isIgnoringBatteryOpt = ignoringBatteryOpt,
+                            contentPadding = innerPadding,
+                            onSelectAccount = viewModel::selectAccount,
+                            onAddWuyiAccount = {
+                                editingAccount = AccountProfile.wuyiUniversityPreset()
+                                showAccountSheet = true
+                            },
+                            onAddAccount = {
+                                editingAccount = AccountProfile.genericPreset()
+                                showAccountSheet = true
+                            },
+                            onEditAccount = { acc ->
+                                editingAccount = acc
+                                showAccountSheet = true
+                            },
+                            onDeleteAccount = viewModel::deleteAccount,
+                            onUpdateSettings = viewModel::updateSettings,
+                            onToggleVpnKeepAlive = onToggleVpnKeepAlive,
+                            onRequestNotificationPermission = onRequestNotificationPermission,
+                            onRequestLocationPermission = onRequestLocationPermission,
+                            onOpenBatteryOpt = openBatteryOpt,
+                            onOpenRomAutoStart = viewModel::openRomAutoStart,
+                            onOpenRomBatterySaver = viewModel::openRomBatterySaver,
+                            onOpenAppDetails = openAppDetails,
+                        )
                     }
-                    val hasLocationPerm = remember(permissionRefreshTick) {
-                        viewModel.hasLocationPermission()
-                    }
-                    val ignoringBatteryOpt = remember(permissionRefreshTick) {
-                        viewModel.isIgnoringBatteryOptimizations()
-                    }
-                    AccountsScreen(
-                        settings = settings,
-                        romProfile = viewModel.romProfile,
-                        currentWifiSsid = currentWifiSsid,
-                        vpnKeepAliveActive = vpnKeepAliveActive,
-                        hasNotificationPermission = hasNotificationPerm,
-                        hasLocationPermission = hasLocationPerm,
-                        isIgnoringBatteryOpt = ignoringBatteryOpt,
-                        contentPadding = innerPadding,
-                        onSelectAccount = viewModel::selectAccount,
-                        onAddWuyiAccount = {
-                            editingAccount = AccountProfile.wuyiUniversityPreset()
-                            showAccountSheet = true
-                        },
-                        onAddAccount = {
-                            editingAccount = AccountProfile.genericPreset()
-                            showAccountSheet = true
-                        },
-                        onEditAccount = { acc ->
-                            editingAccount = acc
-                            showAccountSheet = true
-                        },
-                        onDeleteAccount = viewModel::deleteAccount,
-                        onUpdateSettings = viewModel::updateSettings,
-                        onToggleVpnKeepAlive = onToggleVpnKeepAlive,
-                        onRequestNotificationPermission = onRequestNotificationPermission,
-                        onRequestLocationPermission = onRequestLocationPermission,
-                        onOpenBatteryOpt = openBatteryOpt,
-                        onOpenRomAutoStart = viewModel::openRomAutoStart,
-                        onOpenRomBatterySaver = viewModel::openRomBatterySaver,
-                        onOpenAppDetails = openAppDetails,
-                    )
-                }
 
-                2 -> {
-                    val snapshot by viewModel.dialerSnapshot.collectAsState()
-                    val logs by viewModel.logs.collectAsState()
-                    val vpnKeepAliveActive by viewModel.vpnKeepAliveActive.collectAsState()
-                    DiagnosticsScreen(
-                        snapshot = snapshot,
-                        logs = logs,
-                        vpnKeepAliveActive = vpnKeepAliveActive,
-                        contentPadding = innerPadding,
-                        onProbeNow = viewModel::probeNow,
-                        onDumpByodNow = viewModel::dumpByodBundleNow,
-                        onKeepNow = viewModel::sendKeepNow,
-                        onTermNow = viewModel::forceTermNow,
-                        onReauthNow = viewModel::triggerReauth,
-                        onOpenHeartbeatHistory = { showHeartbeatSheet = true },
-                        onClearLogs = viewModel::clearLogs,
-                        onCopyLogs = viewModel::copyLogsToClipboard,
-                        onShareLogs = shareLogs,
-                    )
+                    2 -> {
+                        val snapshot by viewModel.dialerSnapshot.collectAsState()
+                        val logs by viewModel.logs.collectAsState()
+                        val vpnKeepAliveActive by viewModel.vpnKeepAliveActive.collectAsState()
+                        DiagnosticsScreen(
+                            snapshot = snapshot,
+                            logs = logs,
+                            vpnKeepAliveActive = vpnKeepAliveActive,
+                            contentPadding = innerPadding,
+                            onProbeNow = viewModel::probeNow,
+                            onDumpByodNow = viewModel::dumpByodBundleNow,
+                            onKeepNow = viewModel::sendKeepNow,
+                            onTermNow = viewModel::forceTermNow,
+                            onReauthNow = viewModel::triggerReauth,
+                            onOpenHeartbeatHistory = { showHeartbeatSheet = true },
+                            onClearLogs = viewModel::clearLogs,
+                            onCopyLogs = viewModel::copyLogsToClipboard,
+                            onShareLogs = shareLogs,
+                        )
+                    }
                 }
             }
         }
@@ -257,24 +284,26 @@ fun ESurfingRootScreen(
             backdrop = null,
             onDismiss = { showAccountSheet = false },
             onSave = { saved ->
-                viewModel.upsertAccount(saved, setAsActive = true)
+                // Adding an account makes it active; editing an existing one keeps the current selection.
+                val isNewAccount = settings.accounts.none { it.id == saved.id }
+                viewModel.upsertAccount(saved, setAsActive = isNewAccount)
                 showAccountSheet = false
             },
         )
 
         if (showHeartbeatSheet) {
-        val heartbeatSnapshot by viewModel.dialerSnapshot.collectAsState()
-        HeartbeatHistorySheet(
-            show = true,
-            snapshot = heartbeatSnapshot,
-            backdrop = if (useGlassBlur) backdrop else null,
-            onDismiss = { showHeartbeatSheet = false },
-            onSendKeepNow = viewModel::sendKeepNow,
-            onClearHistory = viewModel::clearHeartbeatHistory,
-        )
-    }
+            val heartbeatSnapshot by viewModel.dialerSnapshot.collectAsState()
+            HeartbeatHistorySheet(
+                show = true,
+                snapshot = heartbeatSnapshot,
+                backdrop = if (useGlassBlur) backdrop else null,
+                onDismiss = { showHeartbeatSheet = false },
+                onSendKeepNow = viewModel::sendKeepNow,
+                onClearHistory = viewModel::clearHeartbeatHistory,
+            )
+        }
 
-    SmsCodeSheet(
+        SmsCodeSheet(
             show = pendingSms,
             backdrop = null,
             onSubmit = viewModel::submitSmsCode,

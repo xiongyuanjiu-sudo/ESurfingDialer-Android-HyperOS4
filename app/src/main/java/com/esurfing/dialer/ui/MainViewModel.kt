@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.esurfing.dialer.ESurfingApp
+import com.esurfing.dialer.R
 import com.esurfing.dialer.core.engine.DialerSnapshot
 import com.esurfing.dialer.core.engine.LogEntry
 import com.esurfing.dialer.core.engine.LogLevel
@@ -93,10 +94,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (text.isEmpty()) return null
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "ESurfingDialer 诊断日志")
+            putExtra(Intent.EXTRA_SUBJECT, app.getString(R.string.share_logs_subject))
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        return Intent.createChooser(sendIntent, "分享脱敏诊断日志")
+        return Intent.createChooser(sendIntent, app.getString(R.string.share_logs_chooser))
     }
 
     fun upsertAccount(profile: AccountProfile, setAsActive: Boolean = true) {

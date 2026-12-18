@@ -7,18 +7,19 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,9 +37,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.esurfing.dialer.R
 import com.esurfing.dialer.core.engine.DialerPhase
 import com.esurfing.dialer.core.engine.DialerSnapshot
 import com.esurfing.dialer.data.AppSettings
@@ -47,7 +51,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Battery
+import top.yukonga.miuix.kmp.icon.symbol.Activity
 import top.yukonga.miuix.kmp.icon.symbol.MobileNetwork
 import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.Wlan
@@ -55,6 +59,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     snapshot: DialerSnapshot,
@@ -71,16 +76,11 @@ fun HomeScreen(
     isBatteryOptimized: Boolean,
 ) {
     val haptic = LocalHapticFeedback.current
+    val appColors = LocalAppColors.current
     val hasAccount = settings.activeAccount != null
     val phy = snapshot.wifiPhy
 
-    val heroGradient = when (snapshot.phase) {
-        DialerPhase.ONLINE -> listOf(Color(0xFF0D84FF), Color(0xFF00B578))
-        DialerPhase.AUTHENTICATING, DialerPhase.PROBING -> listOf(Color(0xFF0D84FF), Color(0xFF5A67FF))
-        DialerPhase.ERROR_BACKOFF, DialerPhase.WAITING_SMS -> listOf(Color(0xFFE86A33), Color(0xFFD94A4A))
-        DialerPhase.EXTERNAL_WIFI_ONLINE -> listOf(Color(0xFF00A870), Color(0xFF2CB5E8))
-        else -> listOf(Color(0xFF3A4352), Color(0xFF232830))
-    }
+    val heroGradient = heroGradientFor(snapshot.phase)
 
     val isPulsing = snapshot.phase == DialerPhase.ONLINE ||
         snapshot.phase == DialerPhase.AUTHENTICATING ||
@@ -113,6 +113,8 @@ fun HomeScreen(
         null
     }
 
+    val batteryOptSummary = stringResource(R.string.home_battery_opt_summary, romShortName)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -128,7 +130,7 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(AppShapes.hero)
                     .background(Brush.linearGradient(heroGradient))
                     .padding(20.dp),
             ) {
@@ -151,28 +153,29 @@ fun HomeScreen(
                             Text(
                                 text = snapshot.phase.displayTitle,
                                 color = Color.White,
-                                fontSize = 19.sp,
+                                fontSize = AppType.HeroTitle,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
 
                         val badgeText = when {
-                            uptimeText != null -> "在线 $uptimeText"
-                            snapshot.dualNetworkWifiPinned -> "双网 · Wi-Fi 专属"
+                            uptimeText != null -> stringResource(R.string.home_badge_online, uptimeText)
+                            snapshot.dualNetworkWifiPinned -> stringResource(R.string.home_badge_dual)
                             else -> null
                         }
                         if (badgeText != null) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.22f))
+                                    .clip(AppShapes.pill)
+                                    .background(Color.Black.copy(alpha = 0.22f))
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             ) {
                                 Text(
                                     text = badgeText,
                                     color = Color.White,
-                                    fontSize = 11.sp,
+                                    fontSize = AppType.Caption,
                                     fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
                                 )
                             }
                         }
@@ -180,33 +183,37 @@ fun HomeScreen(
 
                     Text(
                         text = snapshot.detailMessage,
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 14.sp,
+                        color = Color.White.copy(alpha = 0.95f),
+                        fontSize = AppType.Body,
                     )
 
                     // Compact frosted telemetry strip when Wi-Fi is connected
                     if (snapshot.wifiConnected && (phy.hasValidTelemetry || avgHeartbeatMs != null || snapshot.dualNetworkWifiPinned)) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (phy.bandLabel.isNotEmpty() || phy.linkSpeedMbps > 0) {
-                                val text = buildString {
-                                    if (phy.bandLabel.isNotEmpty()) append(phy.bandLabel)
-                                    if (phy.linkSpeedMbps > 0) {
-                                        if (isNotEmpty()) append(" · ")
-                                        append("${phy.linkSpeedMbps}M")
-                                    }
+                                val text = when {
+                                    phy.bandLabel.isNotEmpty() && phy.linkSpeedMbps > 0 ->
+                                        stringResource(R.string.home_pill_band_speed, phy.bandLabel, phy.linkSpeedMbps)
+                                    phy.bandLabel.isNotEmpty() -> phy.bandLabel
+                                    else -> stringResource(R.string.home_pill_speed_only, phy.linkSpeedMbps)
                                 }
                                 HeroMiniPill(text = text)
                             }
                             if (phy.rssiDbm > -120) {
-                                HeroMiniPill(text = "${phy.rssiDbm}dBm ${phy.signalQualityLabel}")
+                                HeroMiniPill(
+                                    text = stringResource(R.string.home_pill_rssi, phy.rssiDbm, phy.signalQualityLabel),
+                                )
                             }
                             if (avgHeartbeatMs != null) {
-                                HeroMiniPill(text = "均延迟 ${avgHeartbeatMs}ms")
+                                HeroMiniPill(
+                                    text = stringResource(R.string.home_pill_avg_latency, avgHeartbeatMs),
+                                )
                             } else if (snapshot.dualNetworkWifiPinned) {
-                                HeroMiniPill(text = "蜂窝已隔离")
+                                HeroMiniPill(text = stringResource(R.string.home_pill_cellular_isolated))
                             }
                         }
                     }
@@ -235,20 +242,25 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        val algoText = if (snapshot.session.dynamicZsm) {
+                            stringResource(R.string.home_hero_algo_dynamic, snapshot.session.algorithmName)
+                        } else {
+                            stringResource(R.string.home_hero_algo, snapshot.session.algorithmName)
+                        }
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = "算法 ${snapshot.session.algorithmName}${if (snapshot.session.dynamicZsm) " · 动态ZSM" else ""}",
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    fontSize = 12.sp,
+                                    text = algoText,
+                                    color = Color.White.copy(alpha = 0.95f),
+                                    fontSize = AppType.Caption,
                                 )
                                 Text(
-                                    text = "下次 KEEP ${snapshot.nextKeepRemainingSec}s",
+                                    text = stringResource(R.string.home_hero_next_keep, snapshot.nextKeepRemainingSec),
                                     color = Color.White,
-                                    fontSize = 12.sp,
+                                    fontSize = AppType.Caption,
                                     fontWeight = FontWeight.Medium,
                                 )
                             }
@@ -256,14 +268,14 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(6.dp)
-                                    .clip(RoundedCornerShape(50))
+                                    .clip(AppShapes.pill)
                                     .background(Color.White.copy(alpha = 0.24f)),
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxHeight()
                                         .fillMaxWidth(progressAnim.value.coerceIn(0.02f, 1f))
-                                        .clip(RoundedCornerShape(50))
+                                        .clip(AppShapes.pill)
                                         .background(
                                             Brush.horizontalGradient(
                                                 listOf(
@@ -277,37 +289,50 @@ fun HomeScreen(
                         }
                     }
 
+                    // Primary action is non-destructive: re-auth while running, start/connect otherwise.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        TextButton(
-                            text = if (snapshot.running) "断开并下线" else if (hasAccount) "启动自动认证" else "先添加账号",
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                if (!hasAccount && !snapshot.running) {
-                                    onAddAccount()
-                                } else {
-                                    onToggleDialer()
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.textButtonColors(
-                                color = Color.White,
-                                textColor = Color(0xFF10141A),
-                            ),
-                        )
-
                         if (snapshot.running) {
                             TextButton(
-                                text = "重新认证",
+                                text = stringResource(R.string.action_reauth),
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onReauth()
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.textButtonColors(
+                                    color = Color.White,
+                                    textColor = Color(0xFF10141A),
+                                ),
+                            )
+                            TextButton(
+                                text = stringResource(R.string.action_safe_offline),
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onReauth()
+                                    onToggleDialer()
                                 },
                                 colors = ButtonDefaults.textButtonColors(
                                     color = Color.White.copy(alpha = 0.22f),
                                     textColor = Color.White,
+                                ),
+                            )
+                        } else {
+                            TextButton(
+                                text = if (hasAccount) {
+                                    stringResource(R.string.home_action_start)
+                                } else {
+                                    stringResource(R.string.home_action_add_account)
+                                },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    if (!hasAccount) onAddAccount() else onToggleDialer()
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.textButtonColors(
+                                    color = Color.White,
+                                    textColor = Color(0xFF10141A),
                                 ),
                             )
                         }
@@ -323,19 +348,19 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val wifiSub = when {
-                    !snapshot.wifiConnected -> "等待接入校园网"
+                    !snapshot.wifiConnected -> stringResource(R.string.home_wifi_waiting_campus)
                     !snapshot.wifiIpv4.isNullOrBlank() && phy.wifiStandardLabel.isNotEmpty() ->
-                        "${phy.wifiStandardLabel} · ${snapshot.wifiIpv4}"
+                        stringResource(R.string.home_wifi_sub_standard_ip, phy.wifiStandardLabel, snapshot.wifiIpv4)
                     !snapshot.wifiIpv4.isNullOrBlank() -> snapshot.wifiIpv4
-                    else -> "等待分配 IPv4"
+                    else -> stringResource(R.string.home_wifi_waiting_ipv4)
                 }
                 MetricTile(
                     modifier = Modifier.weight(1f),
-                    title = "Wi-Fi 通道",
+                    title = stringResource(R.string.home_tile_wifi_title),
                     value = when {
-                        !snapshot.wifiConnected -> "未连接"
+                        !snapshot.wifiConnected -> stringResource(R.string.common_not_connected)
                         !snapshot.wifiSsid.isNullOrBlank() -> snapshot.wifiSsid
-                        else -> "已连接 Wi-Fi"
+                        else -> stringResource(R.string.home_wifi_connected_generic)
                     },
                     subtitle = wifiSub,
                     onClick = onOpenDiagnostics,
@@ -350,19 +375,30 @@ fun HomeScreen(
                 )
 
                 val linkValue = when {
-                    snapshot.wifiConnected && phy.linkSpeedMbps > 0 -> "${phy.linkSpeedMbps} Mbps"
-                    snapshot.cellularConnected -> "蜂窝已隔离"
-                    else -> "未连接"
+                    snapshot.wifiConnected && phy.linkSpeedMbps > 0 ->
+                        stringResource(R.string.home_link_value_speed, phy.linkSpeedMbps)
+                    snapshot.cellularConnected -> stringResource(R.string.home_pill_cellular_isolated)
+                    else -> stringResource(R.string.common_not_connected)
                 }
                 val linkSub = when {
-                    snapshot.wifiConnected && phy.bandLabel.isNotEmpty() ->
-                        "${phy.bandLabel} · ${if (snapshot.dualNetworkWifiPinned) "蜂窝已隔离" else phy.signalQualityLabel}"
-                    snapshot.dualNetworkWifiPinned -> "认证仅走 Wi-Fi"
-                    else -> "无蜂窝干扰"
+                    snapshot.wifiConnected && phy.bandLabel.isNotEmpty() -> {
+                        val quality = if (snapshot.dualNetworkWifiPinned) {
+                            stringResource(R.string.home_pill_cellular_isolated)
+                        } else {
+                            phy.signalQualityLabel
+                        }
+                        stringResource(R.string.home_link_sub_band_quality, phy.bandLabel, quality)
+                    }
+                    snapshot.dualNetworkWifiPinned -> stringResource(R.string.home_link_sub_wifi_only)
+                    else -> stringResource(R.string.home_link_sub_no_cellular)
                 }
                 MetricTile(
                     modifier = Modifier.weight(1f),
-                    title = if (snapshot.wifiConnected && phy.linkSpeedMbps > 0) "物理链路" else "蜂窝隔离",
+                    title = if (snapshot.wifiConnected && phy.linkSpeedMbps > 0) {
+                        stringResource(R.string.home_tile_link_title)
+                    } else {
+                        stringResource(R.string.home_tile_cellular_title)
+                    },
                     value = linkValue,
                     subtitle = linkSub,
                     onClick = onOpenDiagnostics,
@@ -370,7 +406,7 @@ fun HomeScreen(
                         Symbol(
                             symbol = MiuixIcons.Symbol.MobileNetwork,
                             contentDescription = null,
-                            tint = if (phy.is24Ghz) Color(0xFFE08A1E) else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            tint = if (phy.is24Ghz) appColors.warning else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.size(20.dp),
                         )
                     },
@@ -385,9 +421,15 @@ fun HomeScreen(
             ) {
                 MetricTile(
                     modifier = Modifier.weight(1f),
-                    title = "当前账号",
-                    value = settings.activeAccount?.let { it.label.ifBlank { maskAccount(it.user) } } ?: "未配置",
-                    subtitle = if (settings.accounts.size > 1) "共 ${settings.accounts.size} 个账号 · 切换" else "点击管理账号",
+                    title = stringResource(R.string.home_tile_account_title),
+                    value = settings.activeAccount?.let {
+                        it.label.ifBlank { maskAccountId(it.user) }
+                    } ?: stringResource(R.string.home_account_unset),
+                    subtitle = if (settings.accounts.size > 1) {
+                        stringResource(R.string.home_account_sub_multi, settings.accounts.size)
+                    } else {
+                        stringResource(R.string.home_account_sub_manage)
+                    },
                     onClick = onOpenAccounts,
                     icon = {
                         Symbol(
@@ -400,21 +442,27 @@ fun HomeScreen(
                 )
                 MetricTile(
                     modifier = Modifier.weight(1f),
-                    title = "KEEP 心跳",
-                    value = "${snapshot.keepSuccessCount} 次",
+                    title = stringResource(R.string.home_tile_keep_title),
+                    value = stringResource(R.string.home_keep_count, snapshot.keepSuccessCount),
                     subtitle = when {
                         snapshot.lastKeepAtMs > 0L && avgHeartbeatMs != null ->
-                            "${formatHeartbeatShortTime(snapshot.lastKeepAtMs)} · ${avgHeartbeatMs}ms"
-                        snapshot.lastKeepAtMs > 0L -> "上次 ${formatHeartbeatShortTime(snapshot.lastKeepAtMs)} · 查看"
-                        snapshot.session.userIp.isNotEmpty() -> "IP ${snapshot.session.userIp} · 查看"
-                        else -> "点击查看记录"
+                            stringResource(
+                                R.string.home_keep_sub_last_avg,
+                                formatHeartbeatShortTime(snapshot.lastKeepAtMs),
+                                avgHeartbeatMs,
+                            )
+                        snapshot.lastKeepAtMs > 0L ->
+                            stringResource(R.string.home_keep_sub_last, formatHeartbeatShortTime(snapshot.lastKeepAtMs))
+                        snapshot.session.userIp.isNotEmpty() ->
+                            stringResource(R.string.home_keep_sub_ip, snapshot.session.userIp)
+                        else -> stringResource(R.string.home_keep_sub_empty)
                     },
                     onClick = onOpenHeartbeatHistory,
                     icon = {
                         Symbol(
-                            symbol = MiuixIcons.Symbol.Battery,
+                            symbol = MiuixIcons.Symbol.Activity,
                             contentDescription = null,
-                            tint = Color(0xFF00B578),
+                            tint = appColors.success,
                             modifier = Modifier.size(20.dp),
                         )
                     },
@@ -422,14 +470,14 @@ fun HomeScreen(
             }
         }
 
-        // 4. System Keepalive Optimization Reminder
+        // 3. System Keepalive Optimization Reminder
         if (isBatteryOptimized) {
             item(key = "battery_opt_hint") {
-                SmallTitle(text = "后台保活建议")
+                SmallTitle(text = stringResource(R.string.home_keepalive_tip_title))
                 Card(modifier = Modifier.fillMaxWidth()) {
                     ArrowPreference(
-                        title = "忽略电池优化（推荐）",
-                        summary = "防止 $romShortName 息屏冻结中断 KEEP 心跳导致校园网掉线",
+                        title = stringResource(R.string.home_battery_opt_title),
+                        summary = batteryOptSummary,
                         onClick = onOpenBatteryOpt,
                     )
                 }
@@ -442,16 +490,17 @@ fun HomeScreen(
 private fun HeroMiniPill(text: String) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = 0.18f))
+            .clip(AppShapes.pill)
+            .background(Color.Black.copy(alpha = 0.22f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(
             text = text,
             color = Color.White,
-            fontSize = 11.sp,
+            fontSize = AppType.Caption,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -480,21 +529,25 @@ private fun MetricTile(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = title,
-                    fontSize = 12.sp,
+                    fontSize = AppType.Caption,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
                 text = value,
-                fontSize = 16.sp,
+                fontSize = AppType.Title,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
-                fontSize = 12.sp,
+                fontSize = AppType.Caption,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -506,9 +559,4 @@ private fun formatSessionUptime(durationMs: Long): String {
     val m = (totalSec % 3600L) / 60L
     val s = totalSec % 60L
     return if (h > 0L) "%02d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
-}
-
-private fun maskAccount(user: String): String {
-    if (user.length <= 4) return user
-    return user.take(3) + "****" + user.takeLast(2)
 }

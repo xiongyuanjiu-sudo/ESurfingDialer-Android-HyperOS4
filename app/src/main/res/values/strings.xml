@@ -4,4 +4,279 @@
     <string name="tile_label">校园网认证</string>
     <string name="notification_channel_status">认证保活状态</string>
     <string name="notification_channel_sms">短信验证码提醒</string>
+
+    <!-- Shared actions and labels -->
+    <string name="common_cancel">取消</string>
+    <string name="common_saved">已保存 ✓</string>
+    <string name="common_unsaved_hint">有未保存的修改</string>
+    <string name="common_not_connected">未连接</string>
+    <string name="action_switch">切换</string>
+    <string name="action_edit">编辑</string>
+    <string name="action_delete">删除</string>
+    <string name="action_reauth">重新认证</string>
+    <string name="action_safe_offline">安全下线</string>
+    <string name="action_keep_now">立即心跳</string>
+    <string name="action_clear">清空</string>
+
+    <!-- Tabs and navigation -->
+    <string name="tab_accounts_title">账号与策略</string>
+    <string name="tab_diagnostics_title">诊断与日志</string>
+    <string name="nav_status">状态</string>
+    <string name="nav_accounts">账号</string>
+    <string name="nav_diagnostics">诊断</string>
+
+    <!-- Home -->
+    <string name="home_badge_online">在线 %1$s</string>
+    <string name="home_badge_dual">双网 · Wi-Fi 专属</string>
+    <string name="home_pill_band_speed">%1$s · %2$dM</string>
+    <string name="home_pill_speed_only">%1$dM</string>
+    <string name="home_pill_rssi">%1$d dBm %2$s</string>
+    <string name="home_pill_avg_latency">平均延迟 %1$dms</string>
+    <string name="home_pill_cellular_isolated">蜂窝已隔离</string>
+    <string name="home_hero_algo">算法 %1$s</string>
+    <string name="home_hero_algo_dynamic">算法 %1$s · 动态 ZSM</string>
+    <string name="home_hero_next_keep">下次 KEEP %1$ds</string>
+    <string name="home_action_start">启动自动认证</string>
+    <string name="home_action_add_account">先添加账号</string>
+    <string name="home_tile_wifi_title">Wi-Fi 通道</string>
+    <string name="home_wifi_waiting_campus">等待接入校园网</string>
+    <string name="home_wifi_sub_standard_ip">%1$s · %2$s</string>
+    <string name="home_wifi_waiting_ipv4">等待分配 IPv4</string>
+    <string name="home_wifi_connected_generic">已连接 Wi-Fi</string>
+    <string name="home_tile_link_title">物理链路</string>
+    <string name="home_tile_cellular_title">蜂窝隔离</string>
+    <string name="home_link_value_speed">%1$d Mbps</string>
+    <string name="home_link_sub_band_quality">%1$s · %2$s</string>
+    <string name="home_link_sub_wifi_only">认证仅走 Wi-Fi</string>
+    <string name="home_link_sub_no_cellular">无蜂窝干扰</string>
+    <string name="home_tile_account_title">当前账号</string>
+    <string name="home_account_unset">未配置</string>
+    <string name="home_account_sub_multi">共 %1$d 个账号 · 切换</string>
+    <string name="home_account_sub_manage">点击管理账号</string>
+    <string name="home_tile_keep_title">KEEP 心跳</string>
+    <string name="home_keep_count">%1$d 次</string>
+    <string name="home_keep_sub_last_avg">%1$s · %2$dms</string>
+    <string name="home_keep_sub_last">上次 %1$s · 查看</string>
+    <string name="home_keep_sub_ip">IP %1$s · 查看</string>
+    <string name="home_keep_sub_empty">点击查看记录</string>
+    <string name="home_keepalive_tip_title">后台保活建议</string>
+    <string name="home_battery_opt_title">忽略电池优化（推荐）</string>
+    <string name="home_battery_opt_summary">防止 %1$s 息屏冻结中断 KEEP 心跳导致校园网掉线</string>
+
+    <!-- Accounts -->
+    <string name="accounts_section_title">校园网账号（硬件级加密存储）</string>
+    <string name="accounts_empty_hint">尚未添加校园网账号。默认支持纯天翼客户端自动认证；五邑大学用户可选带网页认证的一键预设。</string>
+    <string name="accounts_tag_wuyi_portal">· 五邑网页认证</string>
+    <string name="accounts_tag_portal">· 含网页 Portal</string>
+    <string name="accounts_tag_cctp_only">· 纯天翼认证</string>
+    <string name="accounts_badge_current">当前</string>
+    <string name="accounts_add_cctp">+ 纯天翼账号</string>
+    <string name="accounts_add_wuyi">+ 五邑大学预设</string>
+    <string name="accounts_delete_title">删除账号</string>
+    <string name="accounts_delete_message">确定删除「%1$s」吗？该账号的本地凭据会被一并移除，且无法恢复。</string>
+
+    <!-- Keepalive matrix -->
+    <string name="keepalive_section_title">多维保活策略（可自由组合）</string>
+    <string name="keepalive_vpn_title">本地虚拟 VPN 保活通道</string>
+    <string name="keepalive_vpn_summary_running">运行中 · 零流量独立占位通道，不影响网速与 Wi-Fi 认证</string>
+    <string name="keepalive_vpn_summary_enabled">已启用 · 启动认证服务后自动建立零流量保活通道（若与其他 VPN 冲突可关闭）</string>
+    <string name="keepalive_vpn_summary_off">通过零流量本地 TUN 提升澎湃后台优先级，重度杀后台时推荐叠加开启</string>
+    <string name="keepalive_wifilock_title">Wi-Fi 防休眠锁（低功耗）</string>
+    <string name="keepalive_wifilock_summary">仅连 Wi-Fi 时按需持有，断开即释放</string>
+    <string name="keepalive_watchdog_title">双引擎自愈守护</string>
+    <string name="keepalive_watchdog_summary">Alarm + JobScheduler 双通道巡检，划卡拉起保活服务</string>
+    <string name="keepalive_wakelock_title">息屏 CPU 唤醒锁</string>
+    <string name="keepalive_wakelock_summary">默认无需开启：已用瞬时锁，仅极端断网机型开启</string>
+    <string name="keepalive_boot_title">开机自启保活服务</string>
+    <string name="keepalive_boot_summary">重启后自动恢复后台 Wi-Fi 监听</string>
+
+    <!-- Permissions and ROM guide -->
+    <string name="permissions_section_title">系统权限与保活体检</string>
+    <string name="perm_notification_title">通知栏保活权限</string>
+    <string name="perm_notification_granted">已授权 · 前台服务常驻状态栏显示实时心跳</string>
+    <string name="perm_notification_denied">未授权 · 点击开启以防前台服务被系统回收</string>
+    <string name="perm_location_title">读取 Wi-Fi 名称（精确定位）</string>
+    <string name="perm_location_granted_ssid">已授权 · 当前 Wi-Fi：%1$s</string>
+    <string name="perm_location_granted_no_ssid">已授权 · 当前未连 Wi-Fi</string>
+    <string name="perm_location_denied">未授权 · 仅在需要显示 Wi-Fi 名称或启用 SSID 白名单时才需开启</string>
+    <string name="perm_battery_title">忽略电池优化白名单</string>
+    <string name="perm_battery_granted">已开启 · 息屏后可按时发送心跳</string>
+    <string name="perm_battery_denied">未开启 · 点击加入白名单防止息屏断网</string>
+    <string name="perm_autostart_title">%1$s 自启动管理</string>
+    <string name="perm_autostart_summary">直达本机「%1$s」自启动白名单页面</string>
+    <string name="perm_battery_saver_title">%1$s 省电策略（设为无限制）</string>
+    <string name="perm_battery_saver_summary">关闭后台冻结与墓碑限制，防止息屏后心跳被系统延迟</string>
+    <string name="perm_app_details_title">系统应用详情页</string>
+    <string name="perm_app_details_summary">可检查权限、关闭「暂停未使用的应用活动」或手动管理通知</string>
+    <string name="rom_guide_title">本机保活清单 · %1$s</string>
+
+    <!-- Wi-Fi policies -->
+    <string name="policy_section_title">Wi-Fi 自动感知与隔离策略</string>
+    <string name="policy_reauth_title">切换 AP / IP 变更时自动重认证</string>
+    <string name="policy_reauth_summary">漫游切换 AP 导致内网 IP 变化时自动重连</string>
+    <string name="policy_ssid_title">开启 Wi-Fi 名称（SSID）白名单</string>
+    <string name="policy_ssid_summary_no_perm">提示：尚未授予定位权限，无法读取 SSID，请先在上方点击授权</string>
+    <string name="policy_ssid_summary">默认通过 204 探测自动识别校园网；开启后仅对指定 Wi-Fi 触发认证</string>
+    <string name="policy_ssid_field_label">允许的 Wi-Fi 名称（英文逗号分隔）</string>
+    <string name="policy_ssid_save">保存白名单</string>
+    <string name="policy_ssid_fill_current">填入当前 Wi-Fi</string>
+    <string name="policy_ssid_request_perm">授权读取 Wi-Fi</string>
+
+    <!-- Appearance and protocol settings -->
+    <string name="appearance_section_title">外观与协议设置</string>
+    <string name="appearance_theme_title">主题色彩模式</string>
+    <string name="appearance_navbar_title">导航栏风格</string>
+    <string name="appearance_blur_title">液态玻璃实时背景模糊</string>
+    <string name="appearance_blur_summary">控制底部胶囊的实时模糊效果</string>
+    <string name="appearance_advanced_expand">展开协议与调试设置</string>
+    <string name="appearance_advanced_collapse">收起协议与调试设置</string>
+    <string name="appearance_ua_title">客户端 User-Agent</string>
+    <string name="appearance_ua_summary_new">适配新网关与动态算法</string>
+    <string name="appearance_ua_summary_legacy">兼容未升级旧网关</string>
+    <string name="appearance_ua_option_new">2093 · 新版动态 ZSM v2</string>
+    <string name="appearance_ua_option_legacy">2089 · 旧版固定 ZSM</string>
+    <string name="appearance_debug_log_title">记录详细调试日志</string>
+    <string name="appearance_debug_log_summary">输出请求路径与校验摘要（已脱敏）</string>
+    <string name="appearance_captive_label">连通性探测地址（204）</string>
+    <string name="appearance_captive_save">保存地址</string>
+    <string name="appearance_captive_reset">恢复默认</string>
+
+    <!-- Account editor sheet -->
+    <string name="editor_title_add">添加校园网账号</string>
+    <string name="editor_title_edit">编辑校园网账号</string>
+    <string name="editor_preset_label">一键校园预设</string>
+    <string name="editor_preset_cctp">纯天翼</string>
+    <string name="editor_preset_wuyi">五邑大学</string>
+    <string name="editor_preset_hint_cctp">仅进行天翼客户端（CCTP）认证，适用于大部分高校</string>
+    <string name="editor_preset_hint_wuyi">五邑大学：先网页 Portal（H3C）登录，再完成天翼客户端认证</string>
+    <string name="editor_preset_hint_portal">已启用网页 Portal 认证：先过网页登录，再完成天翼客户端认证</string>
+    <string name="editor_section_cctp">一、天翼校园网客户端账密（CCTP 认证）</string>
+    <string name="editor_label_field">备注名称（如 五邑大学校园网）</string>
+    <string name="editor_user_field">天翼客户端账号（宽带账号 / 手机号）</string>
+    <string name="editor_password_field">天翼客户端登录密码</string>
+    <string name="editor_sms_field">预设短信验证码（一般留空，需要时自动弹窗）</string>
+    <string name="editor_portal_switch_title">启用网页 Portal 认证（H3C）</string>
+    <string name="editor_portal_switch_summary_on">已开启 · 先自动通过网页 Portal 登录，再自动完成天翼客户端认证（仅五邑大学已完整适配）</string>
+    <string name="editor_portal_switch_summary_off">默认关闭（仅进行天翼客户端认证）。网页自动登录目前仅针对五邑大学适配，其他高校请按需填写本校 Portal 地址测试</string>
+    <string name="editor_section_portal">二、网页认证登录账密（H3C Portal）</string>
+    <string name="editor_portal_desc">以下为五邑大学等校园网「网页认证」的独立登录账号与密码。若网页认证账密与上方天翼客户端账密不同，请务必在此填写；若完全相同则留空自动复用。</string>
+    <string name="editor_portal_url_field">网页认证 Portal 地址（五邑大学已默认填入）</string>
+    <string name="editor_portal_user_field">网页认证账号（如校园网学号；留空同上方）</string>
+    <string name="editor_portal_password_field">网页认证密码（留空则复用上方密码）</string>
+    <string name="editor_portal_mac_field_detected">设备 Wi-Fi MAC（已自动识别 %1$s）</string>
+    <string name="editor_portal_mac_field_manual">设备 Wi-Fi MAC（留空自动获取本机或网关回传 MAC）</string>
+    <string name="editor_portal_mac_fill">一键填入本机 Wi-Fi MAC (%1$s)</string>
+    <string name="editor_portal_mac_note">说明：认证时会自动优先读取本机 Wi-Fi MAC 及校园网网关跳转参数中的真实 MAC；若 Android 14+ 隐私策略限制本地读取且网关未下发，也可从「系统设置 → WLAN 详情 → 设备 MAC」复制填入。</string>
+    <string name="editor_portal_advanced_collapse">收起网页认证独立账密</string>
+    <string name="editor_portal_advanced_expand">展开网页认证独立账密</string>
+    <string name="editor_save">保存账号</string>
+
+    <!-- Diagnostics -->
+    <string name="diag_phy_section_title">Wi-Fi 物理链路与速度体检</string>
+    <string name="diag_phy_band_label">频段 / 制式</string>
+    <string name="diag_phy_connected_short">已连</string>
+    <string name="diag_phy_freq_mhz">%1$dMHz</string>
+    <string name="diag_phy_not_detected">未检测</string>
+    <string name="diag_phy_speed_label">协商速率</string>
+    <string name="diag_phy_speed_value">%1$dM</string>
+    <string name="diag_phy_speed_rx">下行 %1$dM</string>
+    <string name="diag_phy_speed_physical">物理速率</string>
+    <string name="diag_phy_rssi_label">信号强度</string>
+    <string name="diag_phy_rssi_value">%1$ddBm</string>
+    <string name="diag_info_wifi_ipv4_label">Wi-Fi / IPv4</string>
+    <string name="diag_info_wifi_connected">已连接</string>
+    <string name="diag_info_value_pair">%1$s · %2$s</string>
+    <string name="diag_info_gateway_label">默认网关 / AC</string>
+    <string name="diag_info_gateway_value">%1$s / %2$s</string>
+    <string name="diag_info_dns_label">DNS 服务器</string>
+    <string name="diag_info_mac_label">认证 MAC</string>
+    <string name="diag_info_mac_waiting">等待读取</string>
+    <string name="diag_actions_section_title">一键网络体检与协议控制</string>
+    <string name="diag_probe_running">正在测量 DNS / 网关 / 204 延迟...</string>
+    <string name="diag_probe_idle">一键 Wi-Fi 网络体检（零移动流量）</string>
+    <string name="diag_probe_dns_label">DNS 解析</string>
+    <string name="diag_probe_dns_sub">Wi-Fi DNS</string>
+    <string name="diag_probe_gateway_label">网关 RTT</string>
+    <string name="diag_probe_gateway_sub">校内网关</string>
+    <string name="diag_probe_public_label">公网 204</string>
+    <string name="diag_probe_public_jitter">抖动 %1$dms</string>
+    <string name="diag_probe_ms">%1$dms</string>
+    <string name="diag_probe_summary">%1$s · %2$s</string>
+    <string name="diag_spark_section_title">近期 KEEP 心跳延迟趋势（点击查看完整时间线）</string>
+    <string name="diag_spark_stats">平均 %1$dms · 最低 %2$dms · 最高 %3$dms</string>
+    <string name="diag_spark_recent">最近 %1$d 次心跳</string>
+    <string name="diag_spark_success_rate">成功率 %1$d%%</string>
+    <string name="diag_session_section_title">认证会话与高级工具</string>
+    <string name="diag_session_phase_label">运行阶段</string>
+    <string name="diag_session_algo_label">加密方式</string>
+    <string name="diag_session_algo_pending">等待认证协商</string>
+    <string name="diag_session_algo_standard">%1$s · 标准模式</string>
+    <string name="diag_session_algo_dynamic">%1$s · 动态 ZSM v2</string>
+    <string name="diag_session_keep_total_label">累计保活</string>
+    <string name="diag_session_keep_total_value">%1$d 次</string>
+    <string name="diag_session_cellular_label">蜂窝网络</string>
+    <string name="diag_session_cellular_connected">已连接（认证已严格隔离）</string>
+    <string name="diag_advanced_collapse">收起高级协议详情与调试工具</string>
+    <string name="diag_advanced_expand">展开高级协议详情与调试工具</string>
+    <string name="diag_meta_client_id">客户端摘要</string>
+    <string name="diag_meta_algo_id">Algo-ID</string>
+    <string name="diag_meta_user_ip">本机认证 IP</string>
+    <string name="diag_meta_keep_host">心跳服务器</string>
+    <string name="diag_meta_term_host">下线服务器</string>
+    <string name="diag_meta_school_area">学校 / 区域</string>
+    <string name="diag_byod_dump">导出 BYOD 网页与脚本到 Download</string>
+    <string name="diag_log_title">运行日志 · %1$d/%2$d</string>
+    <string name="diag_log_copy">复制</string>
+    <string name="diag_log_copied">已复制</string>
+    <string name="diag_log_share">分享</string>
+    <string name="diag_log_clear">清空</string>
+    <string name="diag_log_search_hint">搜索日志关键词</string>
+    <string name="diag_log_filter_all">全部</string>
+    <string name="diag_log_filter_info">正常</string>
+    <string name="diag_log_filter_warn">警告</string>
+    <string name="diag_log_filter_error">错误</string>
+    <string name="diag_log_filter_debug">调试</string>
+    <string name="diag_log_empty_search">未找到包含「%1$s」的日志记录。</string>
+    <string name="diag_log_empty">暂无运行日志。点击上方「一键 Wi-Fi 网络体检」或启动认证后会在此记录过程。</string>
+    <string name="diag_log_clear_title">清空运行日志</string>
+    <string name="diag_log_clear_message">确定清空全部运行日志吗？此操作无法撤销。</string>
+
+    <!-- Heartbeat history sheet -->
+    <string name="hb_sheet_title">KEEP 心跳时间记录</string>
+    <string name="hb_summary_keep_total">累计成功心跳</string>
+    <string name="hb_summary_count_value">%1$d 次</string>
+    <string name="hb_summary_last_keep">最近一次心跳</string>
+    <string name="hb_summary_none">暂无记录</string>
+    <string name="hb_summary_next_keep">下次保活倒计时</string>
+    <string name="hb_summary_next_keep_value">%1$ds / 周期 %2$ds</string>
+    <string name="hb_summary_inactive">未激活</string>
+    <string name="hb_summary_online_duration">本次会话在线</string>
+    <string name="hb_summary_no_session">未建立会话</string>
+    <string name="hb_summary_ip_gateway">认证 IP / 网关</string>
+    <string name="hb_summary_crypto">加密协议</string>
+    <string name="hb_crypto_dynamic">%1$s（动态 ZSM）</string>
+    <string name="hb_clear_action">清空记录</string>
+    <string name="hb_timeline_title">历史时间线（最近 %1$d 条）</string>
+    <string name="hb_timeline_empty">尚未产生 KEEP 心跳记录。认证成功后将按校园网网关下发的周期自动记录每次心跳时间与耗时。</string>
+    <string name="hb_record_badge">%1$s · %2$s</string>
+    <string name="hb_record_success">成功</string>
+    <string name="hb_record_fail">失败</string>
+    <string name="hb_record_seq">#%1$d</string>
+    <string name="hb_record_latency">耗时 %1$dms</string>
+    <string name="hb_record_next_interval">下次间隔 %1$ds</string>
+    <string name="hb_duration_hours_minutes">%1$d小时 %2$d分</string>
+    <string name="hb_duration_minutes_seconds">%1$d分 %2$d秒</string>
+    <string name="hb_duration_seconds">%1$d秒</string>
+    <string name="hb_clear_title">清空心跳记录</string>
+    <string name="hb_clear_message">确定清空全部心跳历史记录吗？此操作无法撤销。</string>
+
+    <!-- SMS verification sheet -->
+    <string name="sms_sheet_title">输入短信验证码</string>
+    <string name="sms_sheet_desc">服务端要求本次登录校验短信验证码，请查看手机短信后填入。</string>
+    <string name="sms_field_label">短信验证码</string>
+    <string name="sms_submit">提交登录</string>
+
+    <!-- Log sharing -->
+    <string name="share_logs_subject">ESurfingDialer 诊断日志</string>
+    <string name="share_logs_chooser">分享脱敏诊断日志</string>
 </resources>

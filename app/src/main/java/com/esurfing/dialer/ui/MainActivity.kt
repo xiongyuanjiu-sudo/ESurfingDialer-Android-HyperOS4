@@ -10,11 +10,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import com.esurfing.dialer.data.ThemeModeOption
 import com.esurfing.dialer.service.LocalKeepAliveVpnService
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -73,38 +77,58 @@ class MainActivity : ComponentActivity() {
             val controller = remember(mode) {
                 ThemeController(colorSchemeMode = mode)
             }
+
+            val systemDark = isSystemInDarkTheme()
+            val isDark = when (themeMode) {
+                ThemeModeOption.LIGHT -> false
+                ThemeModeOption.DARK -> true
+                ThemeModeOption.SYSTEM, ThemeModeOption.MONET_SYSTEM -> systemDark
+            }
+            // enableEdgeToEdge() in onCreate only matches the system mode; keep the
+            // system bar icons in sync when the in-app theme overrides it.
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !isDark
+                    isAppearanceLightNavigationBars = !isDark
+                }
+            }
+
             MiuixTheme(controller = controller) {
-                ESurfingRootScreen(
-                    viewModel = viewModel,
-                    permissionRefreshTick = permissionRefreshTick.intValue,
-                    onRequestNotificationPermission = {
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    },
-                    onRequestLocationPermission = {
-                        locationPermissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION,
-                            ),
-                        )
-                    },
-                    onToggleVpnKeepAlive = { enabled ->
-                        if (!enabled) {
-                            viewModel.updateSettings { it.copy(keepAliveVpnEnabled = false) }
-                            LocalKeepAliveVpnService.stop(this)
-                        } else {
-                            val prepareIntent = VpnService.prepare(this)
-                            if (prepareIntent != null) {
-                                vpnPermissionLauncher.launch(prepareIntent)
+                CompositionLocalProvider(
+                    LocalAppColors provides if (isDark) DarkAppColors else LightAppColors,
+                ) {
+                    ESurfingRootScreen(
+                        viewModel = viewModel,
+                        permissionRefreshTick = permissionRefreshTick.intValue,
+                        onRequestNotificationPermission = {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                        onRequestLocationPermission = {
+                            locationPermissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                ),
+                            )
+                        },
+                        onToggleVpnKeepAlive = { enabled ->
+                            if (!enabled) {
+                                viewModel.updateSettings { it.copy(keepAliveVpnEnabled = false) }
+                                LocalKeepAliveVpnService.stop(this)
                             } else {
-                                viewModel.updateSettings { it.copy(keepAliveVpnEnabled = true) }
-                                if (viewModel.dialerSnapshot.value.running) {
-                                    LocalKeepAliveVpnService.start(this)
+                                val prepareIntent = VpnService.prepare(this)
+                                if (prepareIntent != null) {
+                                    vpnPermissionLauncher.launch(prepareIntent)
+                                } else {
+                                    viewModel.updateSettings { it.copy(keepAliveVpnEnabled = true) }
+                                    if (viewModel.dialerSnapshot.value.running) {
+                                        LocalKeepAliveVpnService.start(this)
+                                    }
                                 }
                             }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
         }
     }

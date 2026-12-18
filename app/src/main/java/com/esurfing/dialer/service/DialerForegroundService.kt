@@ -288,8 +288,8 @@ class DialerForegroundService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
-            .addAction(0, "重新认证", reauthIntent)
-            .addAction(0, "断开下线", stopIntent)
+            .addAction(0, getString(R.string.action_reauth), reauthIntent)
+            .addAction(0, getString(R.string.action_safe_offline), stopIntent)
             .build()
     }
 

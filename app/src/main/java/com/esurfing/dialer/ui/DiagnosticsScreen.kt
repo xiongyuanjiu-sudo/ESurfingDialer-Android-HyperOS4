@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,9 +24,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,14 +38,20 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.esurfing.dialer.R
 import com.esurfing.dialer.core.engine.DialerSnapshot
 import com.esurfing.dialer.core.engine.HeartbeatRecord
 import com.esurfing.dialer.core.engine.LogEntry
 import com.esurfing.dialer.core.engine.LogLevel
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -65,10 +77,30 @@ fun DiagnosticsScreen(
     onCopyLogs: () -> Boolean,
     onShareLogs: () -> Unit,
 ) {
-    var selectedFilter by remember { mutableStateOf<LogLevel?>(null) }
-    var searchQuery by remember { mutableStateOf("") }
-    var copiedHint by remember { mutableStateOf(false) }
-    var showAdvancedMeta by remember { mutableStateOf(false) }
+    val appColors = LocalAppColors.current
+    val layoutDirection = LocalLayoutDirection.current
+
+    var selectedFilterOrdinal by rememberSaveable { mutableIntStateOf(-1) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var copiedHint by rememberSaveable { mutableStateOf(false) }
+    var showAdvancedMeta by rememberSaveable { mutableStateOf(false) }
+    var confirmClearLogs by remember { mutableStateOf(false) }
+
+    val filters: List<Pair<String, LogLevel?>> = listOf(
+        stringResource(R.string.diag_log_filter_all) to null,
+        stringResource(R.string.diag_log_filter_info) to LogLevel.INFO,
+        stringResource(R.string.diag_log_filter_warn) to LogLevel.WARN,
+        stringResource(R.string.diag_log_filter_error) to LogLevel.ERROR,
+        stringResource(R.string.diag_log_filter_debug) to LogLevel.DEBUG,
+    )
+    val selectedFilter: LogLevel? = filters.getOrNull(selectedFilterOrdinal)?.second
+
+    LaunchedEffect(copiedHint) {
+        if (copiedHint) {
+            delay(1800)
+            copiedHint = false
+        }
+    }
 
     val levelCounts = remember(logs) {
         mapOf(
@@ -98,14 +130,14 @@ fun DiagnosticsScreen(
         contentPadding = PaddingValues(
             top = contentPadding.calculateTopPadding() + 8.dp,
             bottom = contentPadding.calculateBottomPadding() + 28.dp,
-            start = 16.dp,
-            end = 16.dp,
+            start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
+            end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         // 1. Wi-Fi Physical Link & Speed Health Card
         item(key = "wifi_phy_card") {
-            SmallTitle(text = "Wi-Fi 物理链路与速度体检")
+            SmallTitle(text = stringResource(R.string.diag_phy_section_title))
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -119,29 +151,52 @@ fun DiagnosticsScreen(
                     ) {
                         PhyKpiBox(
                             modifier = Modifier.weight(1f),
-                            label = "频段 / 制式",
-                            value = phy.bandLabel.ifEmpty { if (snapshot.wifiConnected) "已连" else "--" },
-                            sub = phy.wifiStandardLabel.ifEmpty { if (phy.frequencyMhz > 0) "${phy.frequencyMhz}MHz" else "未检测" },
-                            accent = if (phy.is24Ghz) Color(0xFFE08A1E) else MiuixTheme.colorScheme.primary,
+                            label = stringResource(R.string.diag_phy_band_label),
+                            value = phy.bandLabel.ifEmpty {
+                                if (snapshot.wifiConnected) {
+                                    stringResource(R.string.diag_phy_connected_short)
+                                } else {
+                                    "--"
+                                }
+                            },
+                            sub = phy.wifiStandardLabel.ifEmpty {
+                                if (phy.frequencyMhz > 0) {
+                                    stringResource(R.string.diag_phy_freq_mhz, phy.frequencyMhz)
+                                } else {
+                                    stringResource(R.string.diag_phy_not_detected)
+                                }
+                            },
+                            accent = if (phy.is24Ghz) appColors.warning else MiuixTheme.colorScheme.onSurface,
                         )
                         PhyKpiBox(
                             modifier = Modifier.weight(1f),
-                            label = "协商速率",
-                            value = if (phy.linkSpeedMbps > 0) "${phy.linkSpeedMbps}M" else "--",
-                            sub = if (phy.rxLinkSpeedMbps > 0) "下行 ${phy.rxLinkSpeedMbps}M" else "物理速率",
+                            label = stringResource(R.string.diag_phy_speed_label),
+                            value = if (phy.linkSpeedMbps > 0) {
+                                stringResource(R.string.diag_phy_speed_value, phy.linkSpeedMbps)
+                            } else {
+                                "--"
+                            },
+                            sub = if (phy.rxLinkSpeedMbps > 0) {
+                                stringResource(R.string.diag_phy_speed_rx, phy.rxLinkSpeedMbps)
+                            } else {
+                                stringResource(R.string.diag_phy_speed_physical)
+                            },
                             accent = MiuixTheme.colorScheme.onSurface,
                         )
                         val rssiColor = when {
                             phy.rssiDbm <= -120 -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            phy.rssiDbm >= -55 -> Color(0xFF00B578)
-                            phy.rssiDbm >= -67 -> MiuixTheme.colorScheme.primary
-                            phy.rssiDbm >= -78 -> Color(0xFFE08A1E)
-                            else -> Color(0xFFD94A4A)
+                            phy.rssiDbm >= -67 -> appColors.success
+                            phy.rssiDbm >= -78 -> appColors.warning
+                            else -> appColors.danger
                         }
                         PhyKpiBox(
                             modifier = Modifier.weight(1f),
-                            label = "信号强度",
-                            value = if (phy.rssiDbm > -120) "${phy.rssiDbm}dBm" else "--",
+                            label = stringResource(R.string.diag_phy_rssi_label),
+                            value = if (phy.rssiDbm > -120) {
+                                stringResource(R.string.diag_phy_rssi_value, phy.rssiDbm)
+                            } else {
+                                "--"
+                            },
                             sub = phy.signalQualityLabel,
                             accent = rssiColor,
                         )
@@ -150,11 +205,27 @@ fun DiagnosticsScreen(
                     HorizontalDivider(thickness = 0.5.dp)
 
                     val s = snapshot.session
-                    InfoRow("Wi-Fi / IPv4", "${snapshot.wifiSsid ?: if (snapshot.wifiConnected) "已连接" else "未连接"} · ${snapshot.wifiIpv4 ?: "-"}")
-                    InfoRow("默认网关 / AC", "${phy.gatewayIp.ifEmpty { "-" }} / ${s.acIp.ifEmpty { "-" }}")
-                    InfoRow("DNS 服务器", phy.dnsServers.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "-")
-                    InfoRow("认证 MAC", snapshot.wifiMac ?: s.activeMac.ifEmpty { "等待读取" })
-
+                    val wifiState = snapshot.wifiSsid ?: if (snapshot.wifiConnected) {
+                        stringResource(R.string.diag_info_wifi_connected)
+                    } else {
+                        stringResource(R.string.common_not_connected)
+                    }
+                    AppInfoRow(
+                        label = stringResource(R.string.diag_info_wifi_ipv4_label),
+                        value = stringResource(R.string.diag_info_value_pair, wifiState, snapshot.wifiIpv4 ?: "-"),
+                    )
+                    AppInfoRow(
+                        label = stringResource(R.string.diag_info_gateway_label),
+                        value = stringResource(R.string.diag_info_gateway_value, phy.gatewayIp.ifEmpty { "-" }, s.acIp.ifEmpty { "-" }),
+                    )
+                    AppInfoRow(
+                        label = stringResource(R.string.diag_info_dns_label),
+                        value = phy.dnsServers.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "-",
+                    )
+                    AppInfoRow(
+                        label = stringResource(R.string.diag_info_mac_label),
+                        value = snapshot.wifiMac ?: s.activeMac.ifEmpty { stringResource(R.string.diag_info_mac_waiting) },
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -162,7 +233,7 @@ fun DiagnosticsScreen(
 
         // 2. One-Tap Wi-Fi Latency & Protocol Diagnostics Card
         item(key = "diag_actions") {
-            SmallTitle(text = "一键网络体检与协议控制")
+            SmallTitle(text = stringResource(R.string.diag_actions_section_title))
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -171,7 +242,11 @@ fun DiagnosticsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     TextButton(
-                        text = if (probe.running) "正在测量 DNS / 网关 / 204 延迟..." else "一键 Wi-Fi 网络体检（零移动流量）",
+                        text = if (probe.running) {
+                            stringResource(R.string.diag_probe_running)
+                        } else {
+                            stringResource(R.string.diag_probe_idle)
+                        },
                         onClick = onProbeNow,
                         enabled = !probe.running,
                         modifier = Modifier.fillMaxWidth(),
@@ -179,36 +254,50 @@ fun DiagnosticsScreen(
                     )
 
                     if (probe.timestampMs > 0L) {
+                        val publicRtt = probe.publicRttAvgMs
+                        val publicAccent = if (
+                            probe.captiveStatusLabel == "公网直连正常" && (publicRtt == null || publicRtt <= 200L)
+                        ) {
+                            appColors.success
+                        } else {
+                            appColors.warning
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             PhyKpiBox(
                                 modifier = Modifier.weight(1f),
-                                label = "DNS 解析",
-                                value = probe.dnsLatencyMs?.let { "${it}ms" } ?: "--",
-                                sub = "Wi-Fi DNS",
+                                label = stringResource(R.string.diag_probe_dns_label),
+                                value = probe.dnsLatencyMs?.let { stringResource(R.string.diag_probe_ms, it) } ?: "--",
+                                sub = stringResource(R.string.diag_probe_dns_sub),
                                 accent = MiuixTheme.colorScheme.onSurface,
                             )
                             PhyKpiBox(
                                 modifier = Modifier.weight(1f),
-                                label = "网关 RTT",
-                                value = probe.gatewayLatencyMs?.let { "${it}ms" } ?: "--",
-                                sub = "校内网关",
+                                label = stringResource(R.string.diag_probe_gateway_label),
+                                value = probe.gatewayLatencyMs?.let { stringResource(R.string.diag_probe_ms, it) } ?: "--",
+                                sub = stringResource(R.string.diag_probe_gateway_sub),
                                 accent = MiuixTheme.colorScheme.onSurface,
                             )
                             PhyKpiBox(
                                 modifier = Modifier.weight(1f),
-                                label = "公网 204",
-                                value = probe.publicRttAvgMs?.let { "${it}ms" } ?: "--",
-                                sub = probe.publicRttJitterMs?.let { "抖动 ${it}ms" } ?: probe.captiveStatusLabel,
-                                accent = if (probe.captiveStatusLabel == "公网直连正常") Color(0xFF00B578) else Color(0xFFE08A1E),
+                                label = stringResource(R.string.diag_probe_public_label),
+                                value = publicRtt?.let { stringResource(R.string.diag_probe_ms, it) } ?: "--",
+                                sub = probe.publicRttJitterMs?.let {
+                                    stringResource(R.string.diag_probe_public_jitter, it)
+                                } ?: probe.captiveStatusLabel,
+                                accent = publicAccent,
                             )
                         }
                         if (probe.summary.isNotBlank()) {
                             Text(
-                                text = "${formatHeartbeatShortTime(probe.timestampMs)} · ${probe.summary}",
-                                fontSize = 12.sp,
+                                text = stringResource(
+                                    R.string.diag_probe_summary,
+                                    formatHeartbeatShortTime(probe.timestampMs),
+                                    probe.summary,
+                                ),
+                                fontSize = AppType.Caption,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                         }
@@ -219,19 +308,20 @@ fun DiagnosticsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         TextButton(
-                            text = "立即心跳",
+                            text = stringResource(R.string.action_keep_now),
                             onClick = onKeepNow,
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(
-                            text = "重新认证",
+                            text = stringResource(R.string.action_reauth),
                             onClick = onReauthNow,
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(
-                            text = "安全下线",
+                            text = stringResource(R.string.action_safe_offline),
                             onClick = onTermNow,
                             modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.textButtonColors(textColor = appColors.danger),
                         )
                     }
                 }
@@ -247,7 +337,7 @@ fun DiagnosticsScreen(
                 val successRate = remember(recent) {
                     if (recent.isEmpty()) 100 else (recent.count { it.success } * 100 / recent.size)
                 }
-                SmallTitle(text = "近期 KEEP 心跳延迟趋势（点击查看完整时间线）")
+                SmallTitle(text = stringResource(R.string.diag_spark_section_title))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onOpenHeartbeatHistory,
@@ -265,18 +355,23 @@ fun DiagnosticsScreen(
                         ) {
                             Text(
                                 text = if (okLatencies.isNotEmpty()) {
-                                    "均 ${okLatencies.average().toLong()}ms · 最低 ${okLatencies.min()}ms · 最高 ${okLatencies.max()}ms"
+                                    stringResource(
+                                        R.string.diag_spark_stats,
+                                        okLatencies.average().toLong(),
+                                        okLatencies.min(),
+                                        okLatencies.max(),
+                                    )
                                 } else {
-                                    "最近 ${recent.size} 次心跳"
+                                    stringResource(R.string.diag_spark_recent, recent.size)
                                 },
-                                fontSize = 12.sp,
+                                fontSize = AppType.Caption,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                             Text(
-                                text = "成功率 $successRate%",
-                                fontSize = 12.sp,
+                                text = stringResource(R.string.diag_spark_success_rate, successRate),
+                                fontSize = AppType.Caption,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (successRate >= 90) Color(0xFF00B578) else Color(0xFFE08A1E),
+                                color = if (successRate >= 90) appColors.success else appColors.warning,
                             )
                         }
                         HeartbeatSparkline(
@@ -291,9 +386,9 @@ fun DiagnosticsScreen(
             }
         }
 
-        // 4. Collapsible Protocol & Developer Tools Card
+        // 4. Session Summary & Collapsible Protocol / Debug Tools
         item(key = "conn_summary") {
-            SmallTitle(text = "认证会话与开发者工具")
+            SmallTitle(text = stringResource(R.string.diag_session_section_title))
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -302,19 +397,39 @@ fun DiagnosticsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val s = snapshot.session
-                    InfoRow("运行阶段", snapshot.phase.displayTitle)
-                    InfoRow(
-                        "加密方式",
-                        if (s.algorithmName == "未协商") "等待认证协商"
-                        else "${s.algorithmName} · ${if (s.dynamicZsm) "动态ZSM v2" else "标准模式"}",
+                    AppInfoRow(
+                        label = stringResource(R.string.diag_session_phase_label),
+                        value = snapshot.phase.displayTitle,
                     )
-                    InfoRow("累计保活", "${snapshot.keepSuccessCount} 次")
-                    InfoRow("蜂窝网络", if (snapshot.cellularConnected) "已连接（认证已严格隔离）" else "未连接")
+                    AppInfoRow(
+                        label = stringResource(R.string.diag_session_algo_label),
+                        value = when {
+                            s.algorithmName == "未协商" -> stringResource(R.string.diag_session_algo_pending)
+                            s.dynamicZsm -> stringResource(R.string.diag_session_algo_dynamic, s.algorithmName)
+                            else -> stringResource(R.string.diag_session_algo_standard, s.algorithmName)
+                        },
+                    )
+                    AppInfoRow(
+                        label = stringResource(R.string.diag_session_keep_total_label),
+                        value = stringResource(R.string.diag_session_keep_total_value, snapshot.keepSuccessCount),
+                    )
+                    AppInfoRow(
+                        label = stringResource(R.string.diag_session_cellular_label),
+                        value = if (snapshot.cellularConnected) {
+                            stringResource(R.string.diag_session_cellular_connected)
+                        } else {
+                            stringResource(R.string.common_not_connected)
+                        },
+                    )
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                     TextButton(
-                        text = if (showAdvancedMeta) "收起高级协议详情与抓包工具" else "展开高级协议详情与 BYOD 抓包",
+                        text = if (showAdvancedMeta) {
+                            stringResource(R.string.diag_advanced_collapse)
+                        } else {
+                            stringResource(R.string.diag_advanced_expand)
+                        },
                         onClick = { showAdvancedMeta = !showAdvancedMeta },
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -324,14 +439,32 @@ fun DiagnosticsScreen(
                             modifier = Modifier.padding(top = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            InfoRow("客户端摘要", s.clientIdHash.ifEmpty { "-" })
-                            InfoRow("Algo-ID", s.algoId.ifEmpty { "-" })
-                            InfoRow("本机认证 IP", s.userIp.ifEmpty { "-" })
-                            InfoRow("心跳服务器", s.keepHost.ifEmpty { "-" })
-                            InfoRow("下线服务器", s.termHost.ifEmpty { "-" })
-                            InfoRow("学校 / 区域", "${s.schoolId.ifEmpty { "-" }} / ${s.area.ifEmpty { "-" }}")
+                            AppInfoRow(
+                                label = stringResource(R.string.diag_meta_client_id),
+                                value = s.clientIdHash.ifEmpty { "-" },
+                            )
+                            AppInfoRow(
+                                label = stringResource(R.string.diag_meta_algo_id),
+                                value = s.algoId.ifEmpty { "-" },
+                            )
+                            AppInfoRow(
+                                label = stringResource(R.string.diag_meta_user_ip),
+                                value = s.userIp.ifEmpty { "-" },
+                            )
+                            AppInfoRow(
+                                label = stringResource(R.string.diag_meta_keep_host),
+                                value = s.keepHost.ifEmpty { "-" },
+                            )
+                            AppInfoRow(
+                                label = stringResource(R.string.diag_meta_term_host),
+                                value = s.termHost.ifEmpty { "-" },
+                            )
+                            AppInfoRow(
+                                label = stringResource(R.string.diag_meta_school_area),
+                                value = stringResource(R.string.diag_info_gateway_value, s.schoolId.ifEmpty { "-" }, s.area.ifEmpty { "-" }),
+                            )
                             TextButton(
-                                text = "抓取 BYOD 全套网页与脚本到 Download",
+                                text = stringResource(R.string.diag_byod_dump),
                                 onClick = onDumpByodNow,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -344,37 +477,37 @@ fun DiagnosticsScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        // 5. Sleek Unified Log Toolbar (Compact Search + Single-Line Filter Chips + Slim Action Row)
+        // 5. Unified Log Toolbar (search + filter chips + action chips)
         item(key = "log_header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "运行日志 · ${filteredLogs.size}/${logs.size}",
-                    fontSize = 13.sp,
+                    text = stringResource(R.string.diag_log_title, filteredLogs.size, logs.size),
+                    fontSize = AppType.Footnote,
                     fontWeight = FontWeight.Medium,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     CompactActionChip(
-                        text = if (copiedHint) "已复制" else "复制",
+                        text = if (copiedHint) {
+                            stringResource(R.string.diag_log_copied)
+                        } else {
+                            stringResource(R.string.diag_log_copy)
+                        },
                         onClick = { copiedHint = onCopyLogs() },
                     )
                     CompactActionChip(
-                        text = "分享",
+                        text = stringResource(R.string.diag_log_share),
                         onClick = onShareLogs,
                     )
                     CompactActionChip(
-                        text = "清空",
-                        onClick = {
-                            copiedHint = false
-                            searchQuery = ""
-                            onClearLogs()
-                        },
+                        text = stringResource(R.string.diag_log_clear),
+                        onClick = { confirmClearLogs = true },
                     )
                 }
             }
@@ -382,31 +515,22 @@ fun DiagnosticsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(AppShapes.card)
                     .background(MiuixTheme.colorScheme.surface)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 TextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    label = "搜索日志关键词",
+                    label = stringResource(R.string.diag_log_search_hint),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                val filters: List<Pair<String, LogLevel?>> = remember {
-                    listOf(
-                        "全部" to null,
-                        "正常" to LogLevel.INFO,
-                        "警告" to LogLevel.WARN,
-                        "错误" to LogLevel.ERROR,
-                        "调试" to LogLevel.DEBUG,
-                    )
-                }
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(filters, key = { it.first }) { (label, level) ->
                         val count = levelCounts[level] ?: 0
@@ -414,24 +538,38 @@ fun DiagnosticsScreen(
                         val text = if (count > 0) "$label $count" else label
                         Box(
                             modifier = Modifier
-                                .height(30.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (selected) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                )
-                                .clickable { selectedFilter = level }
-                                .padding(horizontal = 12.dp),
+                                .heightIn(min = 48.dp)
+                                .clip(AppShapes.pill)
+                                .clickable(role = Role.Button) {
+                                    selectedFilterOrdinal = filters.indexOfFirst { it.second == level }
+                                }
+                                .padding(horizontal = 1.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = text,
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (selected) Color.White else MiuixTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .clip(AppShapes.pill)
+                                    .background(
+                                        if (selected) MiuixTheme.colorScheme.primary
+                                        else MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                    )
+                                    .padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = text,
+                                    fontSize = AppType.Caption,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (selected) {
+                                        MiuixTheme.colorScheme.onPrimary
+                                    } else {
+                                        MiuixTheme.colorScheme.onSurface
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -445,18 +583,18 @@ fun DiagnosticsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(AppShapes.card)
                         .background(MiuixTheme.colorScheme.surface)
                         .padding(16.dp),
                 ) {
                     Text(
                         text = if (searchQuery.isNotBlank()) {
-                            "未找到包含「$searchQuery」的日志记录。"
+                            stringResource(R.string.diag_log_empty_search, searchQuery)
                         } else {
-                            "暂无运行日志。点击上方「一键 Wi-Fi 网络体检」或启动认证后会在此记录过程。"
+                            stringResource(R.string.diag_log_empty)
                         },
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 13.sp,
+                        fontSize = AppType.Footnote,
                     )
                 }
             }
@@ -467,9 +605,9 @@ fun DiagnosticsScreen(
                 key = { idx, entry -> "${entry.time}_${entry.level}_$idx" },
             ) { idx, entry ->
                 val shape = when {
-                    total == 1 -> RoundedCornerShape(18.dp)
-                    idx == 0 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
-                    idx == total - 1 -> RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
+                    total == 1 -> RoundedCornerShape(16.dp)
+                    idx == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                    idx == total - 1 -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                     else -> RoundedCornerShape(0.dp)
                 }
                 GroupedLogEntryRow(
@@ -480,6 +618,23 @@ fun DiagnosticsScreen(
             }
         }
     }
+
+    if (confirmClearLogs) {
+        AppConfirmDialog(
+            title = stringResource(R.string.diag_log_clear_title),
+            message = stringResource(R.string.diag_log_clear_message),
+            confirmText = stringResource(R.string.action_clear),
+            destructive = true,
+            onConfirm = {
+                copiedHint = false
+                searchQuery = ""
+                selectedFilterOrdinal = -1
+                onClearLogs()
+                confirmClearLogs = false
+            },
+            onDismiss = { confirmClearLogs = false },
+        )
+    }
 }
 
 @Composable
@@ -489,21 +644,29 @@ private fun CompactActionChip(
 ) {
     Box(
         modifier = Modifier
-            .height(26.dp)
-            .clip(RoundedCornerShape(50))
-            .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .heightIn(min = 48.dp)
+            .clip(AppShapes.pill)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            color = MiuixTheme.colorScheme.onSurface,
-            maxLines = 1,
-            softWrap = false,
-        )
+        Box(
+            modifier = Modifier
+                .height(32.dp)
+                .clip(AppShapes.pill)
+                .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                fontSize = AppType.Caption,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 
@@ -513,11 +676,16 @@ private fun GroupedLogEntryRow(
     shape: RoundedCornerShape,
     showBottomDivider: Boolean,
 ) {
-    val (dotColor, tagText) = when (entry.level) {
-        LogLevel.ERROR -> Color(0xFFD94A4A) to "ERR"
-        LogLevel.WARN -> Color(0xFFE08A1E) to "WARN"
-        LogLevel.INFO -> MiuixTheme.colorScheme.primary to "INFO"
-        LogLevel.DEBUG -> MiuixTheme.colorScheme.onSurfaceVariantSummary to "DBG"
+    val appColors = LocalAppColors.current
+    val (dotColor, tagText, tagColor) = when (entry.level) {
+        LogLevel.ERROR -> Triple(appColors.danger, "ERR", appColors.danger)
+        LogLevel.WARN -> Triple(appColors.warning, "WARN", appColors.warning)
+        LogLevel.INFO -> Triple(MiuixTheme.colorScheme.primary, "INFO", MiuixTheme.colorScheme.onSurface)
+        LogLevel.DEBUG -> Triple(
+            MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            "DBG",
+            MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
     }
     Column(
         modifier = Modifier
@@ -544,19 +712,19 @@ private fun GroupedLogEntryRow(
                 Text(
                     text = entry.time,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 11.sp,
+                    fontSize = AppType.Micro,
                     fontFamily = FontFamily.Monospace,
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(AppShapes.badge)
                         .background(dotColor.copy(alpha = 0.14f))
                         .padding(horizontal = 5.dp, vertical = 1.dp),
                 ) {
                     Text(
                         text = tagText,
-                        color = dotColor,
-                        fontSize = 10.sp,
+                        color = tagColor,
+                        fontSize = AppType.Micro,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = FontFamily.Monospace,
                     )
@@ -564,7 +732,7 @@ private fun GroupedLogEntryRow(
             }
             Text(
                 text = entry.message,
-                fontSize = 12.5.sp,
+                fontSize = AppType.Footnote,
                 lineHeight = 18.sp,
                 color = MiuixTheme.colorScheme.onSurface,
             )
@@ -588,47 +756,32 @@ private fun PhyKpiBox(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(AppShapes.tile)
             .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = AppType.Caption,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = value,
-            fontSize = 16.sp,
+            fontSize = AppType.Title,
             fontWeight = FontWeight.SemiBold,
             color = accent,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = sub,
-            fontSize = 11.sp,
+            fontSize = AppType.Caption,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun HintBanner(text: String, tint: Color) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(tint.copy(alpha = 0.10f))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text = text,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            color = tint,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -638,8 +791,9 @@ private fun HeartbeatSparkline(
     records: List<HeartbeatRecord>,
     modifier: Modifier = Modifier,
 ) {
-    val okColor = Color(0xFF00B578)
-    val failColor = Color(0xFFD94A4A)
+    val appColors = LocalAppColors.current
+    val okColor = appColors.success
+    val failColor = appColors.danger
     val trackColor = MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     Canvas(modifier = modifier) {
         val count = records.size.coerceAtLeast(1)
@@ -669,25 +823,5 @@ private fun HeartbeatSparkline(
                 cornerRadius = radius,
             )
         }
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Text(
-            text = value,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-        )
     }
 }
