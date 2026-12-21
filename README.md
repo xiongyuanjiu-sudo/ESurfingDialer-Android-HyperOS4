@@ -5,6 +5,7 @@
 > **多仓库拆分说明**：
 > - **上游核心仓库**：[ESurfingDialer-Core](https://gitee.com/xiong-yuanjiu/ESurfingDialer-Core)（共享 CCTP 加解密、协议解析、核心数据模型 `esurfing-core` 与跨端 `spec/` 规范及测试向量）
 > - **Windows 客户端仓库**：[ESurfingDialer-Windows](https://gitee.com/xiong-yuanjiu/ESurfingDialer-Windows)（纯 Rust + `eframe`/`egui`，直接依赖 `esurfing-core`）
+> - **OpenWrt 路由器仓库**：[ESurfingDialer-OpenWrt](https://gitee.com/xiong-yuanjiu/ESurfingDialer-OpenWrt)（纯 Rust `musl` 多拨多腿守护进程 + LuCI，直接依赖 `esurfing-core`）
 > - **Android 客户端仓库**：本仓库（当前保留原生 Kotlin 实现，协议规范与测试向量以 `ESurfingDialer-Core/spec/` 为上游）
 
 > **适配说明**：
