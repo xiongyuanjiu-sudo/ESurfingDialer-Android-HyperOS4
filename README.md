@@ -2,6 +2,11 @@
 
 基于纯原生 Kotlin 与 Jetpack Compose 编写的天翼校园网（CCTP + 可选 H3C 网页 Portal）开源客户端，界面采用 **Miuix (`0.9.5-rc05`)** 打造，贴合小米澎湃 OS 4 的视觉体验。
 
+> **多仓库拆分说明**：
+> - **上游核心仓库**：[ESurfingDialer-Core](https://gitee.com/xiong-yuanjiu/ESurfingDialer-Core)（共享 CCTP 加解密、协议解析、核心数据模型 `esurfing-core` 与跨端 `spec/` 规范及测试向量）
+> - **Windows 客户端仓库**：[ESurfingDialer-Windows](https://gitee.com/xiong-yuanjiu/ESurfingDialer-Windows)（纯 Rust + `eframe`/`egui`，直接依赖 `esurfing-core`）
+> - **Android 客户端仓库**：本仓库（当前保留原生 Kotlin 实现，协议规范与测试向量以 `ESurfingDialer-Core/spec/` 为上游）
+
 > **适配说明**：
 > - **纯 App 客户端认证（默认）**：开箱即用，支持标准天翼校园网（CCTP）自动认证与后台心跳保活，**不会触发网页 Portal 登录**，适合只需要天翼客户端认证的高校。
 > - **网页 Portal 自动登录（可选）**：目前**仅针对五邑大学的 H3C 网页 Portal 完成适配与测试**；如果所在高校同样需要先过网页认证再走天翼客户端，可在账号编辑页手动开启并填写本校 Portal 地址尝试（不保证兼容其他学校的网页 Portal 形态）。
