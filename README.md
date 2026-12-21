@@ -1,6 +1,6 @@
 # ESurfingDialer Android (HyperOS 4 / Android 14+)
 
-基于纯原生 Kotlin 与 Jetpack Compose 编写的天翼校园网（CCTP + 可选 H3C 网页 Portal）开源客户端，界面采用 **Miuix (`0.9.5-rc05`)** 打造，贴合小米澎湃 OS 4 的视觉体验。
+基于纯原生 Kotlin 与 Jetpack Compose 编写的**中国电信「天翼校园网」**（ESurfing，CCTP + 可选 H3C 网页 Portal）开源客户端，界面采用 **Miuix (`0.9.5-rc05`)** 打造，贴合小米澎湃 OS 4 的视觉体验。
 
 > **多仓库拆分说明**：
 > - **上游核心仓库**：[ESurfingDialer-Core](https://gitee.com/xiong-yuanjiu/ESurfingDialer-Core)（共享 CCTP 加解密、协议解析、核心数据模型 `esurfing-core` 与跨端 `spec/` 规范及测试向量）
