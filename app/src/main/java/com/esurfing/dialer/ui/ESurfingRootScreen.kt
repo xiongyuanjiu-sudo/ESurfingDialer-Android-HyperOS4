@@ -193,6 +193,7 @@ fun ESurfingRootScreen(
                             contentPadding = innerPadding,
                             onToggleDialer = viewModel::toggleDialer,
                             onReauth = viewModel::triggerReauth,
+                            onChangeIp = viewModel::changeIp,
                             onOpenAccounts = { selectedTab = 1 },
                             onOpenDiagnostics = { selectedTab = 2 },
                             onOpenHeartbeatHistory = { showHeartbeatSheet = true },

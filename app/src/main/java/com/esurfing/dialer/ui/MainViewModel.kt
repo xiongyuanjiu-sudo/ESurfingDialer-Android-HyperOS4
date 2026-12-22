@@ -73,6 +73,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setUiVisible(visible: Boolean) = app.dialerEngine.setUiVisible(visible)
     fun triggerReauth() = app.dialerEngine.triggerReauthNow()
+    fun changeIp() = app.dialerEngine.changeIpNow()
     fun probeNow() = app.dialerEngine.probeNow()
     fun dumpByodBundleNow() = app.dialerEngine.dumpByodBundleNow()
     fun sendKeepNow() = app.dialerEngine.sendKeepNow()

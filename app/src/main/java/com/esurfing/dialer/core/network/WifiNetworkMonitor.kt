@@ -2,6 +2,7 @@ package com.esurfing.dialer.core.network
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.wifi.WifiManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -29,6 +30,7 @@ data class WifiLinkSnapshot(
 
 class WifiNetworkMonitor(context: Context) {
     private val cm = context.getSystemService(ConnectivityManager::class.java)
+    private val appContext: Context = context.applicationContext
 
     private val _snapshot = MutableStateFlow(WifiLinkSnapshot())
     val snapshot: StateFlow<WifiLinkSnapshot> = _snapshot.asStateFlow()
@@ -229,6 +231,22 @@ class WifiNetworkMonitor(context: Context) {
 
     fun reportWifiConnectivity(network: Network) {
         runCatching { cm.reportNetworkConnectivity(network, true) }
+    }
+
+    /**
+     * Try to force the system to re-associate Wi-Fi, which triggers a fresh DHCP
+     * handshake. On Android 10+ apps targeting Q or later, WifiManager.reconnect()
+     * always returns false (see Android SDK docs); callers must handle `false` by
+     * asking the user to toggle Wi-Fi / forgetting the network manually.
+     * Returns true when the platform accepted the request.
+     */
+    fun requestWifiReconnect(): Boolean {
+        val wm = appContext.getSystemService(WifiManager::class.java) ?: return false
+        val accepted = runCatching { wm.reconnect() }.getOrDefault(false)
+        if (accepted) {
+            runCatching { wm.reassociate() }
+        }
+        return accepted
     }
 
     private fun extractSsid(caps: NetworkCapabilities?): String? {

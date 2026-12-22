@@ -107,6 +107,10 @@ data class DialerSnapshot(
     val session: SessionMetadata = SessionMetadata(),
     val pendingSmsVerification: Boolean = false,
     val heartbeatHistory: List<HeartbeatRecord> = emptyList(),
+    val ipRenewRunning: Boolean = false,
+    val ipRenewMessage: String = "",
+    val ipRenewAtMs: Long = 0L,
+    val ipRenewNeedsManualAction: Boolean = false,
 ) {
     val dualNetworkWifiPinned: Boolean
         get() = wifiConnected && cellularConnected

@@ -10,6 +10,7 @@ import com.esurfing.dialer.core.network.ConnectivityStatus
 import com.esurfing.dialer.core.network.DeviceMacResolver
 import com.esurfing.dialer.core.network.DialerHttpClient
 import com.esurfing.dialer.core.network.DynamicZsmModuleException
+import com.esurfing.dialer.core.network.IpRenew
 import com.esurfing.dialer.core.network.LinkHealth
 import com.esurfing.dialer.core.network.PortalClient
 import com.esurfing.dialer.core.network.SmsClient
@@ -291,6 +292,97 @@ class DialerEngine(
                 retryCount = 0
                 linkUnreachableCount = 0
                 logStore.info("手动触发重新探测与认证")
+            }
+            wakeLoop()
+        }
+    }
+
+    /**
+     * Release + re-acquire the Wi-Fi DHCP lease by asking the system to
+     * disconnect/reconnect Wi-Fi (or, when the platform suppresses that, by
+     * prompting the user to toggle Wi-Fi in system settings). Mirrors the
+     * `change-ip` action on OpenWrt/Windows. Runs with a 30s cooldown and
+     * updates `snapshot.ipRenew*` so the UI can show progress/result.
+     */
+    fun changeIpNow() {
+        scope.launch {
+            val nowMs = System.currentTimeMillis()
+            val lastMs = _snapshot.value.ipRenewAtMs
+            val remaining = IpRenew.cooldownRemainingSec(lastMs, nowMs)
+            if (remaining > 0L) {
+                val msg = "更换 IP 过于频繁：请 ${remaining}s 后再试（冷却 30s，避免校园网判定异常）"
+                logStore.warn(msg)
+                updateSnapshot { it.copy(ipRenewMessage = msg) }
+                return@launch
+            }
+            if (_snapshot.value.ipRenewRunning) return@launch
+
+            val wifi = wifiMonitor.snapshot.value
+            if (!wifi.wifiConnected || wifi.wifiNetwork == null) {
+                val msg = "当前未连接 Wi-Fi，无法更换 IP"
+                logStore.warn(msg)
+                updateSnapshot {
+                    it.copy(
+                        ipRenewMessage = msg,
+                        ipRenewAtMs = nowMs,
+                        ipRenewNeedsManualAction = false,
+                    )
+                }
+                return@launch
+            }
+            val oldIp = wifi.ipv4Address ?: state.userIp
+            updateSnapshot {
+                it.copy(
+                    ipRenewRunning = true,
+                    ipRenewMessage = "正在请求系统重新连接 Wi-Fi 以重新获取 IP...",
+                    ipRenewAtMs = nowMs,
+                    ipRenewNeedsManualAction = false,
+                )
+            }
+            logStore.info("开始更换公网 IP：请求系统断开并重连 Wi-Fi（旧 IP=${oldIp.ifBlank { "-" }}）")
+
+            val accepted = withContext(Dispatchers.IO) { wifiMonitor.requestWifiReconnect() }
+            if (!accepted) {
+                val msg = "系统不允许应用直接重连 Wi-Fi：请手动关闭再打开 Wi-Fi（或用通知栏 Wi-Fi 开关）重新获取 IP"
+                logStore.warn(msg)
+                updateSnapshot {
+                    it.copy(
+                        ipRenewRunning = false,
+                        ipRenewMessage = msg,
+                        ipRenewNeedsManualAction = true,
+                    )
+                }
+                return@launch
+            }
+
+            // Wait up to 15s for the Wi-Fi to drop and come back with a (possibly new) IPv4.
+            val deadline = System.currentTimeMillis() + 15_000L
+            var newIp = ""
+            while (System.currentTimeMillis() < deadline) {
+                kotlinx.coroutines.delay(500L)
+                val cur = wifiMonitor.snapshot.value
+                if (cur.wifiConnected && !cur.ipv4Address.isNullOrBlank()) {
+                    newIp = cur.ipv4Address
+                    break
+                }
+            }
+            if (newIp.isEmpty()) {
+                val msg = "已请求 Wi-Fi 重连，但 15s 内未重新获得 IPv4，请稍后重试"
+                logStore.warn(msg)
+                updateSnapshot {
+                    it.copy(ipRenewRunning = false, ipRenewMessage = msg)
+                }
+                return@launch
+            }
+            val outcome = IpRenew.classify(oldIp, newIp)
+            val msg = outcome.message()
+            if (outcome.isChanged) {
+                logStore.info(msg)
+            } else {
+                logStore.warn(msg)
+            }
+            updateSnapshot {
+                it.copy(ipRenewRunning = false, ipRenewMessage = msg)
             }
             wakeLoop()
         }

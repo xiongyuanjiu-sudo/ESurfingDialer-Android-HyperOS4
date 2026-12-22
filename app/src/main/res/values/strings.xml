@@ -16,6 +16,13 @@
     <string name="action_reauth">重新认证</string>
     <string name="action_safe_offline">安全下线</string>
     <string name="action_keep_now">立即心跳</string>
+    <string name="action_change_ip">更换公网 IP</string>
+    <string name="change_ip_confirm_title">更换公网 IP</string>
+    <string name="change_ip_confirm_message">将请求系统断开并重连 Wi-Fi，以释放 DHCP 租约并重新获取 IP（约 5–15 秒）。期间校园网会短暂断开，随后自动重新认证。确认继续？</string>
+    <string name="change_ip_confirm_ok">立即更换</string>
+    <string name="change_ip_running">正在更换 IP...</string>
+    <string name="change_ip_wifi_sheet_hint">系统不允许应用直接操作 Wi-Fi，请在弹出的系统面板中先关闭再打开 Wi-Fi，或长按该 Wi-Fi 选择「断开重连」以重新获取 IP。</string>
+    <string name="change_ip_open_wifi_panel">打开 Wi-Fi 面板</string>
     <string name="action_clear">清空</string>
 
     <!-- Tabs and navigation -->

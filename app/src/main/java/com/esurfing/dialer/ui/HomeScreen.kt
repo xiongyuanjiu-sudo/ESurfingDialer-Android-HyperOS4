@@ -29,8 +29,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -68,6 +73,7 @@ fun HomeScreen(
     contentPadding: PaddingValues,
     onToggleDialer: () -> Unit,
     onReauth: () -> Unit,
+    onChangeIp: () -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenHeartbeatHistory: () -> Unit,
@@ -114,6 +120,8 @@ fun HomeScreen(
     }
 
     val batteryOptSummary = stringResource(R.string.home_battery_opt_summary, romShortName)
+    var showChangeIpConfirm by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -290,6 +298,7 @@ fun HomeScreen(
                     }
 
                     // Primary action is non-destructive: re-auth while running, start/connect otherwise.
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -305,6 +314,22 @@ fun HomeScreen(
                                 colors = ButtonDefaults.textButtonColors(
                                     color = Color.White,
                                     textColor = Color(0xFF10141A),
+                                ),
+                            )
+                            TextButton(
+                                text = if (snapshot.ipRenewRunning) {
+                                    stringResource(R.string.change_ip_running)
+                                } else {
+                                    stringResource(R.string.action_change_ip)
+                                },
+                                enabled = !snapshot.ipRenewRunning,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    showChangeIpConfirm = true
+                                },
+                                colors = ButtonDefaults.textButtonColors(
+                                    color = Color.White.copy(alpha = 0.22f),
+                                    textColor = Color.White,
                                 ),
                             )
                             TextButton(
@@ -336,6 +361,33 @@ fun HomeScreen(
                                 ),
                             )
                         }
+                    }
+                    if (snapshot.ipRenewMessage.isNotBlank()) {
+                        Text(
+                            text = snapshot.ipRenewMessage,
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = AppType.Caption,
+                        )
+                    }
+                    if (snapshot.ipRenewNeedsManualAction) {
+                        TextButton(
+                            text = stringResource(R.string.change_ip_open_wifi_panel),
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }.onFailure {
+                                    runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.textButtonColors(
+                                color = Color.White,
+                                textColor = Color(0xFF10141A),
+                            ),
+                        )
+                    }
                     }
                 }
             }
@@ -483,6 +535,20 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showChangeIpConfirm) {
+        AppConfirmDialog(
+            title = stringResource(R.string.change_ip_confirm_title),
+            message = stringResource(R.string.change_ip_confirm_message),
+            confirmText = stringResource(R.string.change_ip_confirm_ok),
+            onConfirm = {
+                showChangeIpConfirm = false
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onChangeIp()
+            },
+            onDismiss = { showChangeIpConfirm = false },
+        )
     }
 }
 
