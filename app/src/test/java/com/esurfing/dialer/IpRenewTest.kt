@@ -30,6 +30,7 @@ class IpRenewTest {
         assertEquals(0L, IpRenew.cooldownRemainingSec(0L, 1_000_000L))
         assertEquals(20L, IpRenew.cooldownRemainingSec(1_000_000L, 1_010_000L))
         assertEquals(0L, IpRenew.cooldownRemainingSec(1_000_000L, 1_030_000L))
+        assertEquals(30L, IpRenew.cooldownRemainingSec(1_000_000L, 1_000_000L))
         assertEquals(0L, IpRenew.cooldownRemainingSec(1_000_000L, 900_000L))
     }
 }

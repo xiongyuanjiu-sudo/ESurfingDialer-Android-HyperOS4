@@ -37,9 +37,13 @@ object IpRenew {
         }
     }
 
-    /** Remaining cooldown in seconds; `lastMs <= 0` means "never renewed". */
+    /**
+     * Remaining cooldown in seconds; `lastMs <= 0` means "never renewed".
+     * Same-millisecond (or same-second) calls are still inside cooldown; only a
+     * strictly earlier `nowMs` (wall clock moved backwards) disables it.
+     */
     fun cooldownRemainingSec(lastMs: Long, nowMs: Long): Long {
-        if (lastMs <= 0L || nowMs <= lastMs) return 0L
+        if (lastMs <= 0L || nowMs < lastMs) return 0L
         val elapsed = nowMs - lastMs
         return ((COOLDOWN_MS - elapsed).coerceAtLeast(0L) + 999L) / 1000L
     }
