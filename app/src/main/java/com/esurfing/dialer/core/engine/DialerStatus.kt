@@ -12,6 +12,7 @@ enum class DialerPhase(val displayTitle: String) {
     WAITING_SMS("等待输入短信验证码"),
     ONLINE("已认证 · 保活运行中"),
     ERROR_BACKOFF("认证失败 · 退避重试中"),
+    LINK_UNREACHABLE("接口不可达 · 等待网络恢复"),
 }
 
 @Serializable

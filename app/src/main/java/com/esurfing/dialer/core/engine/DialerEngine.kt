@@ -10,6 +10,7 @@ import com.esurfing.dialer.core.network.ConnectivityStatus
 import com.esurfing.dialer.core.network.DeviceMacResolver
 import com.esurfing.dialer.core.network.DialerHttpClient
 import com.esurfing.dialer.core.network.DynamicZsmModuleException
+import com.esurfing.dialer.core.network.LinkHealth
 import com.esurfing.dialer.core.network.PortalClient
 import com.esurfing.dialer.core.network.SmsClient
 import com.esurfing.dialer.core.network.WifiLinkSnapshot
@@ -80,6 +81,14 @@ class DialerEngine(
 
     @Volatile
     private var portalLogged: Boolean = false
+
+    /** Wall-clock ms of the last standalone-portal success (0 when not logged). */
+    @Volatile
+    private var portalLoggedAtMs: Long = 0L
+
+    /** Consecutive link-unreachable probe cycles (drives backoff). */
+    @Volatile
+    private var linkUnreachableCount: Int = 0
 
     @Volatile
     private var byodBundleCaptured: Boolean = false
@@ -152,13 +161,14 @@ class DialerEngine(
         }
 
         wifiMonitor.start()
-        portalLogged = false
+        clearPortalLatch()
         portalAttempted = false
         byodBundleCaptured = false
         standalonePortalProbed = false
         externalOnlineCheckedForNetwork = null
         lastExternalRecheckMs = 0L
         retryCount = 0
+        linkUnreachableCount = 0
 
         val restored = tryRestorePersistedSession(wifiMonitor.snapshot.value, config)
         if (!restored) {
@@ -275,10 +285,11 @@ class DialerEngine(
                 externalOnlineCheckedForNetwork = null
                 standalonePortalProbed = false
                 portalAttempted = false
-                portalLogged = false
+                clearPortalLatch()
                 byodBundleCaptured = false
                 state.logged = false
                 retryCount = 0
+                linkUnreachableCount = 0
                 logStore.info("手动触发重新探测与认证")
             }
             wakeLoop()
@@ -506,6 +517,8 @@ class DialerEngine(
                 state.logged = false
                 externalOnlineCheckedForNetwork = null
                 standalonePortalProbed = false
+                clearPortalLatch()
+                linkUnreachableCount = 0
                 updateSnapshot {
                     it.copy(
                         phase = DialerPhase.PROBING,
@@ -541,8 +554,9 @@ class DialerEngine(
             externalOnlineCheckedForNetwork = null
             standalonePortalProbed = false
             portalAttempted = false
-            portalLogged = false
+            clearPortalLatch()
             byodBundleCaptured = false
+            linkUnreachableCount = 0
             heartbeatWakeScheduler?.invoke(0L)
             releaseHttpClient()
             wifiMonitor.bindProcessToWifi(null)
@@ -551,6 +565,12 @@ class DialerEngine(
             state.logged = false
             externalOnlineCheckedForNetwork = null
             standalonePortalProbed = false
+            linkUnreachableCount = 0
+            releaseHttpClient()
+        } else if (boundIpv4 != null && boundIpv4 != wifi.ipv4Address) {
+            // DHCP renewed while not logged: drop any client still bound to the
+            // previous source IPv4 so probes never run on a stale address.
+            linkUnreachableCount = 0
             releaseHttpClient()
         } else if (boundNetwork != null && boundNetwork != wifi.wifiNetwork) {
             logStore.info("检测到 Wi-Fi 网络实例切换，重新绑定底层通道")
@@ -558,8 +578,9 @@ class DialerEngine(
             externalOnlineCheckedForNetwork = null
             standalonePortalProbed = false
             portalAttempted = false
-            portalLogged = false
+            clearPortalLatch()
             byodBundleCaptured = false
+            linkUnreachableCount = 0
             releaseHttpClient()
         } else if (state.logged && (wifi.captivePortal || (lastWifiValidated && !wifi.validated))) {
             logStore.warn("检测到 Wi-Fi 连通性失效（可能被其他设备踢下线），立即核验会话并准备重连")
@@ -744,18 +765,20 @@ class DialerEngine(
                     val remainingMs = (intervalMs - sinceCheckMs).coerceAtLeast(1_000L)
                     if (uiVisible) {
                         val nextRecheckSec = (remainingMs / 1000L).coerceAtLeast(1L)
+                        val msg = LinkHealth.externalOnlineMessage(portalLogged, nextRecheckSec.toInt())
                         updateSnapshot {
                             it.copy(
                                 phase = DialerPhase.EXTERNAL_WIFI_ONLINE,
-                                detailMessage = "当前 Wi-Fi 已连通公网 · ${nextRecheckSec}s 后巡检连通性",
+                                detailMessage = msg,
                             )
                         }
                         awaitWakeOrTimeout(min(remainingMs, 2_000L))
                     } else {
+                        val msg = LinkHealth.externalOnlineMessage(portalLogged, null) + "（后台低功耗巡检中）"
                         updateSnapshot {
                             it.copy(
                                 phase = DialerPhase.EXTERNAL_WIFI_ONLINE,
-                                detailMessage = "当前 Wi-Fi 已连通公网 · 后台低功耗巡检中",
+                                detailMessage = msg,
                             )
                         }
                         awaitWakeOrTimeout(remainingMs)
@@ -764,6 +787,19 @@ class DialerEngine(
                 }
                 lastExternalRecheckMs = System.currentTimeMillis()
                 externalOnlineCheckedForNetwork = null
+            }
+
+            // 4b. Safety latch: a successful standalone-portal login followed by
+            // neither CCTP progress nor direct internet must not loop forever.
+            if (portalLogged && !session.isInitialized) {
+                val loggedAt = portalLoggedAtMs
+                if (loggedAt > 0L && System.currentTimeMillis() - loggedAt >= LinkHealth.PORTAL_LOGGED_RETRY_MS) {
+                    logStore.warn("网页 Portal 登录已超过 ${LinkHealth.PORTAL_LOGGED_RETRY_MS / 1000}s 仍未进入 CCTP 认证或直连公网，重置 Portal 登录状态并重试")
+                    opMutex.withLock {
+                        clearPortalLatch()
+                        standalonePortalProbed = false
+                    }
+                }
             }
 
             // 5. Optional standalone H3C portal probe (e.g. Wuyi University 172.17.18.2:9092/portal/).
@@ -795,11 +831,15 @@ class DialerEngine(
                 )
             }
 
+            var probeError: String? = null
             val probeStatus = opMutex.withLock {
                 val client = ensureHttpClient(wifiNet, wifi.ipv4Address)
                 val conn = ConnectivityClient(state, client, cfg.captiveUrl)
                 val primary = runCatching { conn.detectConnectivity() }
-                    .onFailure { logStore.error("Wi-Fi 连通性探测失败: ${it.message}") }
+                    .onFailure {
+                        logStore.error("Wi-Fi 连通性探测失败: ${it.message}")
+                        probeError = it.message
+                    }
                     .getOrDefault(ConnectivityStatus.REQUEST_ERROR)
 
                 // If primary 204 failed or returned SUCCESS while Android still marks Wi-Fi unvalidated/captive,
@@ -843,14 +883,21 @@ class DialerEngine(
             when (probeStatus) {
                 ConnectivityStatus.SUCCESS -> {
                     opMutex.withLock {
+                        linkUnreachableCount = 0
+                        if (portalLogged && portalLoggedAtMs > 0L) {
+                            // Direct internet proves the post-portal upstream is open
+                            // right now; keep the latch alive without re-logging in.
+                            portalLoggedAtMs = System.currentTimeMillis()
+                        }
                         if (!session.isInitialized) {
                             externalOnlineCheckedForNetwork = wifiNet
                             lastExternalRecheckMs = System.currentTimeMillis()
                             logStore.info("Wi-Fi (${wifi.ipv4Address ?: "wlan0"}) 204 探测已连通公网，每 20 秒持续巡检")
+                            val msg = LinkHealth.externalOnlineMessage(portalLogged, null)
                             updateSnapshot {
                                 it.copy(
                                     phase = DialerPhase.EXTERNAL_WIFI_ONLINE,
-                                    detailMessage = "当前 Wi-Fi 已连通公网 · 每 20 秒持续巡检",
+                                    detailMessage = msg,
                                 )
                             }
                         } else if (shouldReauthorize()) {
@@ -862,6 +909,7 @@ class DialerEngine(
 
                 ConnectivityStatus.REQUIRE_AUTHORIZATION -> {
                     externalOnlineCheckedForNetwork = null
+                    linkUnreachableCount = 0
                     if (!cfg.hasCredentials) {
                         updateSnapshot {
                             it.copy(
@@ -895,15 +943,33 @@ class DialerEngine(
 
                 ConnectivityStatus.REQUIRE_PORTAL_LOGIN -> {
                     externalOnlineCheckedForNetwork = null
+                    linkUnreachableCount = 0
                     opMutex.withLock {
                         state.logged = false
-                        portalLogged = false
+                        clearPortalLatch()
                         handleStandalonePortal(wifiNet, wifi.ipv4Address, cfg)
                     }
                     awaitWakeOrTimeout(if (cfg.portalAutoLogin) 2_000L else 10_000L)
                 }
 
                 ConnectivityStatus.REQUEST_ERROR -> {
+                    // Link-level unreachability (stale DHCP lease / gateway gone) is not
+                    // an authentication problem: report it and back off instead of
+                    // retrying the portal every few seconds.
+                    if (LinkHealth.isLinkUnreachableError(probeError)) {
+                        val count = ++linkUnreachableCount
+                        val backoffMs = LinkHealth.linkUnreachableBackoffMs(count)
+                        val msg = LinkHealth.linkUnreachableMessage(wifi.ipv4Address)
+                        updateSnapshot {
+                            it.copy(
+                                phase = DialerPhase.LINK_UNREACHABLE,
+                                detailMessage = "$msg（${backoffMs / 1000}s 后重试）",
+                            )
+                        }
+                        awaitWakeOrTimeout(backoffMs)
+                        continue
+                    }
+                    linkUnreachableCount = 0
                     if (cfg.portalAutoLogin && cfg.portalUrl.isNotBlank() && !portalLogged) {
                         logStore.info("204 探测遇到校园网跳转，尝试直接通过网页 Portal (${cfg.portalUrl}) 登录")
                         opMutex.withLock {
@@ -916,10 +982,15 @@ class DialerEngine(
                             retryCount = 0
                             continue
                         }
+                        val msg = if (portalLogged) {
+                            "网页 Portal 已登录但上游尚未放行，稍后重试"
+                        } else {
+                            "校园网探测暂未返回认证配置，5 秒后自动重试"
+                        }
                         updateSnapshot {
                             it.copy(
                                 phase = DialerPhase.ERROR_BACKOFF,
-                                detailMessage = "校园网探测暂未返回认证配置，5 秒后自动重试",
+                                detailMessage = msg,
                             )
                         }
                         awaitWakeOrTimeout(5_000L)
@@ -954,6 +1025,7 @@ class DialerEngine(
         resetAuthorizationSession()
         state.logged = false
         state.rotateClientId()
+        clearPortalLatch()
         logStore.info("已轮换新 Client-ID，开始 CCTP 完整认证")
 
         authorize(wifiNet, wifiIpv4, cfg)
@@ -1134,10 +1206,11 @@ class DialerEngine(
             ConnectivityStatus.REQUIRE_PORTAL_LOGIN -> {
                 logStore.warn("检测到当前设备已被其他设备踢下线（网关要求重新认证），立即自动重连")
                 state.logged = false
-                portalLogged = false
+                clearPortalLatch()
                 portalAttempted = false
                 standalonePortalProbed = false
                 externalOnlineCheckedForNetwork = null
+                linkUnreachableCount = 0
                 heartbeatWakeScheduler?.invoke(0L)
                 sessionPersistence?.clearActiveSession(keepHistory = true)
                 updateSnapshot {
@@ -1311,7 +1384,7 @@ class DialerEngine(
             } else {
                 logStore.info("独立 H3C Portal 登录成功，等待跳转 CCTP")
             }
-            portalLogged = true
+            markPortalLogged()
         }.onFailure {
             logStore.error("独立 H3C Portal 登录失败: ${it.message}")
             val ctx = appContext
@@ -1334,14 +1407,36 @@ class DialerEngine(
             }
             val latestWifi = wifiMonitor.snapshot.value
             if (latestWifi.wifiConnected && latestWifi.wifiNetwork != null && !latestWifi.ipv4Address.isNullOrBlank()) {
-                updateSnapshot { snap ->
-                    snap.copy(
-                        phase = DialerPhase.ERROR_BACKOFF,
-                        detailMessage = "网页 Portal 登录未成功，稍后自动重试",
-                    )
+                val errMsg = it.message
+                if (LinkHealth.isLinkUnreachableError(errMsg)) {
+                    updateSnapshot { snap ->
+                        snap.copy(
+                            phase = DialerPhase.LINK_UNREACHABLE,
+                            detailMessage = LinkHealth.linkUnreachableMessage(latestWifi.ipv4Address),
+                        )
+                    }
+                } else {
+                    updateSnapshot { snap ->
+                        snap.copy(
+                            phase = DialerPhase.ERROR_BACKOFF,
+                            detailMessage = "网页 Portal 登录未成功，稍后自动重试",
+                        )
+                    }
                 }
             }
         }
+    }
+
+    /** Record a successful standalone-portal login with a fresh timestamp. */
+    private fun markPortalLogged() {
+        portalLogged = true
+        portalLoggedAtMs = System.currentTimeMillis()
+    }
+
+    /** Forget the standalone-portal latch and its timestamp. */
+    private fun clearPortalLatch() {
+        portalLogged = false
+        portalLoggedAtMs = 0L
     }
 
     private fun resetAuthorizationSession() {

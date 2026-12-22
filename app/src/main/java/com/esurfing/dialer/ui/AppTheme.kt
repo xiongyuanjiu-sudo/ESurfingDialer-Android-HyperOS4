@@ -63,7 +63,7 @@ object AppShapes {
 fun heroGradientFor(phase: DialerPhase): List<Color> = when (phase) {
     DialerPhase.ONLINE -> listOf(Color(0xFF0F5FC4), Color(0xFF0A7F57))
     DialerPhase.AUTHENTICATING, DialerPhase.PROBING -> listOf(Color(0xFF0F5FC4), Color(0xFF4A3FC4))
-    DialerPhase.ERROR_BACKOFF, DialerPhase.WAITING_SMS -> listOf(Color(0xFFB8430F), Color(0xFFB3261E))
+    DialerPhase.ERROR_BACKOFF, DialerPhase.WAITING_SMS, DialerPhase.LINK_UNREACHABLE -> listOf(Color(0xFFB8430F), Color(0xFFB3261E))
     DialerPhase.EXTERNAL_WIFI_ONLINE -> listOf(Color(0xFF0A7F6B), Color(0xFF0B6299))
     else -> listOf(Color(0xFF3A4352), Color(0xFF232830))
 }
